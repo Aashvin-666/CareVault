@@ -1,5 +1,6 @@
 import re
 from dataclasses import dataclass, field
+
 from app.services.laboratory.analytes import normalize_analyte
 
 NUM = r"\d+(?:\.\d+)?"

@@ -1,6 +1,8 @@
 
 from fastapi.routing import APIRoute
+
 from app.main import app
+
 
 def _segs(p): return p.strip("/").split("/")
 

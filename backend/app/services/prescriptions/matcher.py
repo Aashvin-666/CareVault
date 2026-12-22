@@ -1,5 +1,6 @@
 import difflib
 
+
 def match_candidates(name: str | None, strength: str | None, catalogue: list[dict], cutoff: float = 0.78) -> list[dict]:
     """Returns ranked CANDIDATES only. Callers must never auto-select one."""
     if not name:

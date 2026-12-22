@@ -1,17 +1,37 @@
 import json
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+
 from app.api.v1.documents import owned_doc
 from app.auth.deps import COOKIE, check_rate, current_user, owned_profile
 from app.core import network
 from app.core.audit import audit
 from app.core.security import new_token, token_hash
 from app.database.session import get_db
-from app.models import (AuthSession, BillItem, CabinetItem, DocumentFile, ExtractedField, LabObservation, LabReport, MedicationSchedule, NsqNotice, PairedDevice, PairingCode, PackagingRecord, PharmacyBill, PriceSnapshot, PrescriptionItem, SystemSetting, User)
+from app.models import (
+    AuthSession,
+    BillItem,
+    CabinetItem,
+    DocumentFile,
+    ExtractedField,
+    LabObservation,
+    LabReport,
+    MedicationSchedule,
+    NsqNotice,
+    PackagingRecord,
+    PairedDevice,
+    PairingCode,
+    PharmacyBill,
+    PrescriptionItem,
+    PriceSnapshot,
+    SystemSetting,
+    User,
+)
 from app.services.bills.parser import check, parse_bill
 from app.services.documents.storage import read_plain
 from app.services.market import prices as MP
@@ -322,7 +342,7 @@ def pair_redeem(b: Redeem, request: Request, response: Response, db: Session = D
     row.used = True
     tok, csrf = new_token(), new_token()
     s = AuthSession(user_id=row.user_id, token_hash=token_hash(tok), csrf_token=csrf,
-                    expires_at=datetime.now(timezone.utc) + timedelta(hours=DEVICE_SESSION_HOURS))
+                    expires_at=datetime.now(UTC) + timedelta(hours=DEVICE_SESSION_HOURS))
     db.add(s); db.commit()
     db.add(PairedDevice(user_id=row.user_id, session_id=s.id, name=b.device_name.strip())); db.commit()
     response.set_cookie(COOKIE, tok, httponly=True, samesite="strict", secure=True, max_age=DEVICE_SESSION_HOURS * 3600)

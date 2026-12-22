@@ -4,7 +4,9 @@ Other systems / failures: key is stored with owner-only permissions and status r
 import os
 import sys
 from pathlib import Path
+
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
 from app.core.config import settings
 
 MAGIC = b"MPE1"
@@ -41,7 +43,7 @@ def install_master_key(raw: bytes, directory: Path | None = None) -> str:
     if sys.platform == "win32":
         try:
             mode, payload = "D", _dpapi(raw, True)
-        except Exception:
+        except (CryptoError, OSError, AttributeError):
             mode, payload = "P", raw
     f = d / "master.key"
     f.write_bytes(KEY_MAGIC + mode.encode() + payload)

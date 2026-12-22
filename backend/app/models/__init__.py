@@ -1,12 +1,15 @@
 import uuid
-from datetime import datetime, timezone
-from sqlalchemy import ForeignKey, String, Text, DateTime, Boolean, Integer
+from datetime import UTC, datetime
+
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
+
 from app.core.fields import EncryptedText
 from app.database.session import Base
 
+
 def now():
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 def uid():
     return str(uuid.uuid4())

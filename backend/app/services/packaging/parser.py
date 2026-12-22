@@ -18,12 +18,12 @@ def _norm_month_year(s: str) -> str | None:
     return date(y, mo, calendar.monthrange(y, mo)[1]).isoformat()
 
 PAT = {
-    "batch": re.compile(r"(?:\bB\.?\s*No\.?|Batch(?:\s*(?:No|Number))?\.?|\bLot)\s*[:.\-]?\s*([A-Z0-9][A-Z0-9\-/]{2,19})", re.I),
-    "mfg": re.compile(r"(?:Mfg\.?|Mfd\.?|Manufactur\w*)\s*(?:Date|Dt\.?)?\s*[:.\-]?\s*(\d{1,2}[/\-]\d{2,4}|[A-Za-z]{3}[A-Za-z]*\.?[\s/\-]*\d{2,4})", re.I),
-    "expiry": re.compile(r"Exp(?:iry|\.)?\s*(?:Date|Dt\.?)?\s*[:.\-]?\s*(\d{1,2}[/\-]\d{2,4}|[A-Za-z]{3}[A-Za-z]*\.?[\s/\-]*\d{2,4})", re.I),
-    "mrp": re.compile(r"M\.?R\.?P\.?\s*(?:Rs\.?|INR|₹)?\s*[:.\-]?\s*(?:Rs\.?|₹)?\s*(\d+(?:\.\d{1,2})?)", re.I),
-    "manufacturer": re.compile(r"(?:Manufactured|Mfd\.?|Marketed)\s*by\s*[:.\-]?\s*(.{3,80})", re.I),
-    "strength": re.compile(r"(\d+(?:\.\d+)?)\s*(mg|mcg|g|ml|iu)\b", re.I),
+    "batch": re.compile(r"(?:\bB\.?\s*No\.?|Batch(?:\s*(?:No|Number))?\.?|\bLot)\s*[:.\-]?\s*([A-Z0-9][A-Z0-9\-/]{2,19})", re.IGNORECASE),
+    "mfg": re.compile(r"(?:Mfg\.?|Mfd\.?|Manufactur\w*)\s*(?:Date|Dt\.?)?\s*[:.\-]?\s*(\d{1,2}[/\-]\d{2,4}|[A-Za-z]{3}[A-Za-z]*\.?[\s/\-]*\d{2,4})", re.IGNORECASE),
+    "expiry": re.compile(r"Exp(?:iry|\.)?\s*(?:Date|Dt\.?)?\s*[:.\-]?\s*(\d{1,2}[/\-]\d{2,4}|[A-Za-z]{3}[A-Za-z]*\.?[\s/\-]*\d{2,4})", re.IGNORECASE),
+    "mrp": re.compile(r"M\.?R\.?P\.?\s*(?:Rs\.?|INR|₹)?\s*[:.\-]?\s*(?:Rs\.?|₹)?\s*(\d+(?:\.\d{1,2})?)", re.IGNORECASE),
+    "manufacturer": re.compile(r"(?:Manufactured|Mfd\.?|Marketed)\s*by\s*[:.\-]?\s*(.{3,80})", re.IGNORECASE),
+    "strength": re.compile(r"(\d+(?:\.\d+)?)\s*(mg|mcg|g|ml|iu)\b", re.IGNORECASE),
 }
 
 def parse_packaging(text: str) -> dict:
@@ -43,7 +43,7 @@ def parse_packaging(text: str) -> dict:
         out[key] = {"raw": raw, "value": val, "status": "extracted_unreviewed" if val else "requires_review"}
     for ln in text.splitlines():
         ln = ln.strip()
-        if len(ln) > 3 and ln[0].isalpha() and not re.search(r"batch|mfg|mfd|exp|mrp|manufactured|marketed|b\.?no", ln, re.I):
+        if len(ln) > 3 and ln[0].isalpha() and not re.search(r"batch|mfg|mfd|exp|mrp|manufactured|marketed|b\.?no", ln, re.IGNORECASE):
             out["product"] = {"raw": ln, "value": ln, "status": "extracted_unreviewed"}
             break
     return out
@@ -51,7 +51,7 @@ def parse_packaging(text: str) -> dict:
 def parse_payload(payload: str) -> dict:
     d = {}
     for key, pat in (("batch", r"(?:batch|lot|b\.?no)\s*[=:]\s*([A-Za-z0-9\-/]+)"), ("expiry", r"(?:exp|expiry)\s*[=:]\s*([0-9A-Za-z/\-]+)")):
-        if m := re.search(pat, payload, re.I):
+        if m := re.search(pat, payload, re.IGNORECASE):
             d[key] = m.group(1)
     if m := re.search(r"\(10\)([A-Za-z0-9\-/]+)", payload):
         d.setdefault("batch", m.group(1))
@@ -77,9 +77,10 @@ def diff_payload(payload: str, fields: dict) -> dict:
 def decode_codes(image_bytes: bytes) -> dict:
     try:
         import io
+
         from PIL import Image
         img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
-    except Exception:
+    except (OSError, SyntaxError, ValueError):
         return {"available": True, "codes": [], "error": "unreadable_image"}
     try:
         import zxingcpp

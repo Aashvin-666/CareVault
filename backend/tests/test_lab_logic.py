@@ -1,8 +1,9 @@
-from app.services.laboratory.parser import parse_lab_line
 from app.services.laboratory.analytes import normalize_analyte
-from app.services.laboratory.trend import build_trend
-from app.services.laboratory.units import normalize_unit, conversion_factor
 from app.services.laboratory.glossary import entry
+from app.services.laboratory.parser import parse_lab_line
+from app.services.laboratory.trend import build_trend
+from app.services.laboratory.units import conversion_factor, normalize_unit
+
 
 def test_parse_full_line_keeps_native_range_and_flag():
     o = parse_lab_line("Haemoglobin              11.2     g/dL      13.0 - 17.0      L")

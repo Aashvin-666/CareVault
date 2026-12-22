@@ -1,6 +1,7 @@
 from app.database.session import SessionLocal
 from app.models import ExtractedField
 
+
 def mkdoc(c, lines, status="extracted_unreviewed"):
     pid = c.get("/api/v1/profiles").json()[0]["id"]
     d = c.post(f"/api/v1/profiles/{pid}/documents", json={"title": "t", "category": "Lab Report"}).json()
@@ -31,7 +32,7 @@ def test_missing_reference_reported_as_missing(authed):
     assert o["reference_interval"] == "not printed in report" and o["ref_low"] is None
 
 def test_rx_ambiguous_blocked_until_corrected_and_prn_separate(authed):
-    pid, did = mkdoc(authed, ["Tab. Metformin 500 mg x 30d", "Tab. Sample Drug 10 mg SOS"])
+    _, did = mkdoc(authed, ["Tab. Metformin 500 mg x 30d", "Tab. Sample Drug 10 mg SOS"])
     assert authed.post(f"/api/v1/documents/{did}/prescription/parse").json()["items"] == 2
     items = authed.get(f"/api/v1/documents/{did}/prescription").json()["items"]
     met = next(i for i in items if i["name"] == "Metformin"); prn = next(i for i in items if i["is_prn"])

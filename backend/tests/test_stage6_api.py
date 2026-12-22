@@ -1,8 +1,12 @@
+from datetime import UTC
+
 from fastapi.testclient import TestClient
+
 from app.core import network
 from app.database.session import SessionLocal
 from app.main import app
 from app.models import ExtractedField
+
 
 def doc_with(c, lines, cat):
     pid = c.get("/api/v1/profiles").json()[0]["id"]
@@ -14,7 +18,7 @@ def doc_with(c, lines, cat):
     return pid, d["id"]
 
 def test_packaging_flow_and_nsq_exact_only(authed):
-    pid, did = doc_with(authed, ["Paracetamol Tablets IP 500 mg", "B.No. AB1234 Exp. Date: 02/2027", "Manufactured by: Test Pharma Ltd"], "Medicine Packaging")
+    _, did = doc_with(authed, ["Paracetamol Tablets IP 500 mg", "B.No. AB1234 Exp. Date: 02/2027", "Manufactured by: Test Pharma Ltd"], "Medicine Packaging")
     rid = authed.post(f"/api/v1/documents/{did}/packaging/parse").json()["id"]
     rec = authed.get(f"/api/v1/documents/{did}/packaging").json()
     assert rec["fields"]["batch"]["status"] == "extracted_unreviewed" and rec["fields"]["mrp"]["status"] == "unavailable"
@@ -74,13 +78,14 @@ def test_full_pairing_flow_expiry_revocation_killswitch(authed, monkeypatch):
     assert phone2.get("/api/v1/auth/me").status_code == 403
 
 def test_pairing_code_expiry(authed, monkeypatch):
-    from datetime import datetime, timedelta, timezone
+    from datetime import datetime, timedelta
+
     from app.models import PairingCode
     monkeypatch.setattr(network, "tls_ready", lambda: True)
     authed.post("/api/v1/pairing/enable")
     code = authed.post("/api/v1/pairing/code").json()["code"]
     with SessionLocal() as db:
-        for c in db.query(PairingCode): c.expires_at = datetime.now(timezone.utc) - timedelta(seconds=1)
+        for c in db.query(PairingCode): c.expires_at = datetime.now(UTC) - timedelta(seconds=1)
         db.commit()
     phone = TestClient(app, base_url="https://lan.local", client=("192.168.1.9", 5))
     assert phone.post("/api/v1/pairing/redeem", json={"code": code, "device_name": "p"}).status_code == 401

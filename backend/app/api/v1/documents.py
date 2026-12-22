@@ -1,18 +1,28 @@
 import asyncio
 import io
 import json
+
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import Response, StreamingResponse
 from PIL import Image, ImageOps
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+
 from app.auth.deps import current_user, owned_profile
 from app.core.audit import audit
 from app.core.config import settings
 from app.database.session import SessionLocal, get_db
-from app.models import (CATEGORIES, Document, DocumentFile, DocumentPage, ExtractedField,
-                        ExtractionJob, Profile, User)
+from app.models import (
+    CATEGORIES,
+    Document,
+    DocumentFile,
+    DocumentPage,
+    ExtractedField,
+    ExtractionJob,
+    Profile,
+    User,
+)
 from app.services.documents.storage import read_plain, save_original
 from app.services.documents.validate import UploadRejected, sanitize_name, validate_bytes
 

@@ -1,7 +1,7 @@
 import hashlib
 import ipaddress
 import secrets
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 CODE_TTL = 120
 MAX_ATTEMPTS = 5
@@ -13,12 +13,12 @@ def code_hash(code: str) -> str:
     return hashlib.sha256(code.encode()).hexdigest()
 
 def expiry(now: datetime | None = None) -> datetime:
-    return (now or datetime.now(timezone.utc)) + timedelta(seconds=CODE_TTL)
+    return (now or datetime.now(UTC)) + timedelta(seconds=CODE_TTL)
 
 def code_usable(used: bool, expires_at: datetime, now: datetime | None = None) -> bool:
-    now = now or datetime.now(timezone.utc)
+    now = now or datetime.now(UTC)
     if expires_at.tzinfo is None:
-        expires_at = expires_at.replace(tzinfo=timezone.utc)
+        expires_at = expires_at.replace(tzinfo=UTC)
     return (not used) and expires_at > now
 
 def is_loopback(ip: str | None) -> bool:

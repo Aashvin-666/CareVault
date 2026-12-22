@@ -7,10 +7,14 @@ import shutil
 import sqlite3
 import tempfile
 import zipfile
-from datetime import datetime, timezone
+import zlib
+from datetime import UTC, datetime
 from pathlib import Path
+
 from argon2.low_level import Type, hash_secret_raw
+from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
 from app.core.crypto import get_master_key, install_master_key
 
 MAGIC = b"MPBK1"
@@ -36,7 +40,7 @@ def create_backup(db_path: Path, docs_dir: Path, passphrase: str, master_key: by
         for p in sorted(docs_dir.iterdir()):
             if p.is_file():
                 files[f"docs/{p.name}"] = p.read_bytes()
-    manifest = {"version": 1, "created_utc": datetime.now(timezone.utc).isoformat(),
+    manifest = {"version": 1, "created_utc": datetime.now(UTC).isoformat(),
                 "sha256": {k: hashlib.sha256(v).hexdigest() for k, v in files.items()}}
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
@@ -52,7 +56,7 @@ def open_backup(blob: bytes, passphrase: str) -> dict[str, bytes]:
     salt, nonce, ct = blob[5:21], blob[21:33], blob[33:]
     try:
         raw = AESGCM(_derive(passphrase, salt)).decrypt(nonce, ct, MAGIC)
-    except Exception:
+    except (InvalidTag, ValueError):
         raise BackupError("Wrong passphrase or the backup was altered")
     try:
         with zipfile.ZipFile(io.BytesIO(raw)) as z:
@@ -63,7 +67,8 @@ def open_backup(blob: bytes, passphrase: str) -> dict[str, bytes]:
             files = {n: z.read(n) for n in names}
     except BackupError:
         raise
-    except Exception:
+    except (OSError, EOFError, KeyError, NotImplementedError, RuntimeError, UnicodeDecodeError,
+            ValueError, zipfile.BadZipFile, zlib.error):
         raise BackupError("Backup contents are damaged")
     for n, h in manifest["sha256"].items():
         if n not in files or hashlib.sha256(files[n]).hexdigest() != h:
@@ -74,7 +79,7 @@ def open_backup(blob: bytes, passphrase: str) -> dict[str, bytes]:
         f = Path(td) / "x.db"; f.write_bytes(files["medplain.db"])
         c = sqlite3.connect(f)
         try:
-            ok = c.execute("PRAGMA integrity_check").fetchone()[0]
+            ok = c.execute("PRAGMA quick_check").fetchone()[0]
         finally:
             c.close()
     if ok != "ok":
@@ -84,7 +89,7 @@ def open_backup(blob: bytes, passphrase: str) -> dict[str, bytes]:
 def restore_backup(blob: bytes, passphrase: str, db_path: Path, docs_dir: Path, key_dir: Path | None = None) -> dict:
     """Run with the server STOPPED. Existing data is moved aside, never deleted."""
     files = open_backup(blob, passphrase)
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+    stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
     aside = db_path.parent / f"pre_restore_{stamp}"
     aside.mkdir(parents=True, exist_ok=True)
     for ext in ("", "-wal", "-shm"):

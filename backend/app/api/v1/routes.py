@@ -1,16 +1,24 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
+
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from app.auth.deps import (COOKIE, current_session, current_user, owned_profile,
-                           check_rate, reset_rate)
+
+from app.auth.deps import (
+    COOKIE,
+    check_rate,
+    current_session,
+    current_user,
+    owned_profile,
+    reset_rate,
+)
 from app.core.audit import audit
-from app.core.config import settings, DISCLAIMER
-from app.core.security import hash_password, verify_password, new_token, token_hash
+from app.core.config import DISCLAIMER, settings
+from app.core.security import hash_password, new_token, token_hash, verify_password
 from app.database.session import get_db, integrity_check
+from app.models import CATEGORIES, AuthSession, Document, Profile, User
+from app.schemas import Creds, DocumentIn, DocumentOut, ProfileIn, ProfileOut
 from app.services.documents.storage import remove_files
-from app.models import AuthSession, User, Profile, Document, CATEGORIES
-from app.schemas import Creds, ProfileIn, ProfileOut, DocumentIn, DocumentOut
 
 router = APIRouter(prefix="/api/v1")
 
@@ -26,7 +34,7 @@ def capabilities():
 
 def _start_session(db, user, response) -> dict:
     tok, csrf = new_token(), new_token()
-    exp = datetime.now(timezone.utc) + timedelta(hours=settings.session_hours)
+    exp = datetime.now(UTC) + timedelta(hours=settings.session_hours)
     db.add(AuthSession(user_id=user.id, token_hash=token_hash(tok), csrf_token=csrf, expires_at=exp))
     db.commit()
     response.set_cookie(COOKIE, tok, httponly=True, samesite="strict",

@@ -1,12 +1,15 @@
 import csv
 import io
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
+
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+
 from app.core.config import DISCLAIMER
+
 
 def csv_safe(v) -> str:
     s = "" if v is None else str(v)
@@ -15,7 +18,7 @@ def csv_safe(v) -> str:
 def to_csv(columns: list[str], rows: list[dict], title: str) -> bytes:
     buf = io.StringIO()
     wr = csv.writer(buf)
-    wr.writerow([csv_safe(f"# {title}"), csv_safe(f"# Generated {datetime.now(timezone.utc).isoformat()}")])
+    wr.writerow([csv_safe(f"# {title}"), csv_safe(f"# Generated {datetime.now(UTC).isoformat()}")])
     wr.writerow([csv_safe(f"# {DISCLAIMER}")])
     wr.writerow(columns)
     for r in rows:
@@ -23,7 +26,7 @@ def to_csv(columns: list[str], rows: list[dict], title: str) -> bytes:
     return buf.getvalue().encode("utf-8-sig")
 
 def to_json(title: str, payload: dict) -> bytes:
-    return json.dumps({"title": title, "generated_utc": datetime.now(timezone.utc).isoformat(),
+    return json.dumps({"title": title, "generated_utc": datetime.now(UTC).isoformat(),
                        "disclaimer": DISCLAIMER, **payload}, indent=2, ensure_ascii=False).encode("utf-8")
 
 def _ascii(s) -> str:
@@ -36,7 +39,7 @@ def to_pdf(title: str, sections: list[dict]) -> bytes:
     st = getSampleStyleSheet()
     small = st["BodyText"].clone("small", fontSize=8, leading=10)
     el = [Paragraph(_ascii(title), st["Title"]),
-          Paragraph(_ascii(f"Generated {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}"), small), Spacer(1, 8)]
+          Paragraph(_ascii(f"Generated {datetime.now(UTC).strftime('%Y-%m-%d %H:%M UTC')}"), small), Spacer(1, 8)]
     for s in sections:
         el.append(Paragraph(_ascii(s["heading"]), st["Heading2"]))
         for p in s.get("paragraphs", []):

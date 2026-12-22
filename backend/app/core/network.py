@@ -1,4 +1,5 @@
 import socket
+
 from app.core.config import settings
 
 _lan = {"enabled": False}

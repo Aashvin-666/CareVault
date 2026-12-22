@@ -2,11 +2,14 @@ import hashlib
 import os
 import uuid
 from pathlib import Path
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+
 from app.core.config import settings
 from app.core.crypto import MAGIC, decrypt_bytes, encrypt_bytes
 from app.models import DocumentFile
+
 
 def docs_dir() -> Path:
     p = settings.storage_dir / "documents"

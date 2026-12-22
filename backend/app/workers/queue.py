@@ -1,8 +1,9 @@
 import threading
 import time
+
 from app.database.session import SessionLocal
 from app.models import ExtractionJob
-from app.services.ocr.pipeline import run_job, recover_interrupted
+from app.services.ocr.pipeline import recover_interrupted, run_job
 
 _stop = threading.Event()
 

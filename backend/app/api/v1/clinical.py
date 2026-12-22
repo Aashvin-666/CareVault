@@ -1,14 +1,23 @@
 import json
+
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+
 from app.api.v1.documents import owned_doc
 from app.auth.deps import current_user, owned_profile
 from app.core.audit import audit
 from app.database.session import get_db
-from app.models import (ExtractedField, LabObservation, LabReport, MedicineCatalog, Prescription,
-                        PrescriptionItem, User)
+from app.models import (
+    ExtractedField,
+    LabObservation,
+    LabReport,
+    MedicineCatalog,
+    Prescription,
+    PrescriptionItem,
+    User,
+)
 from app.services.laboratory.glossary import entry
 from app.services.laboratory.parser import parse_lab_line
 from app.services.laboratory.trend import build_trend
@@ -211,7 +220,7 @@ def review_item(iid: str, b: ItemReview, u: User = Depends(current_user), db: Se
             i.is_prn = b.frequency_code.upper() in ("SOS", "PRN")
         if b.frequency_code or b.duration_days:
             i.ambiguities = ",".join(a for a in i.ambiguities.split(",") if a and not (
-                (a.startswith("frequency") or a.startswith("dose_pattern") or a.startswith("multiple_frequency")) and b.frequency_code
+                a.startswith(("frequency", "dose_pattern", "multiple_frequency")) and b.frequency_code
                 or a == "duration_missing" and (b.duration_days or i.is_prn)))
     i.verification_status = ACT[b.action]
     db.commit()

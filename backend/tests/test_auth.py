@@ -1,4 +1,7 @@
+from datetime import UTC
+
 from conftest import PW
+
 
 def test_setup_once_and_login(client):
     assert client.get("/api/v1/auth/status").json()["setup_complete"] is False
@@ -24,11 +27,12 @@ def test_logout_revokes(authed):
     assert authed.get("/api/v1/auth/me").status_code == 401
 
 def test_session_expiry(authed):
-    from datetime import datetime, timedelta, timezone
+    from datetime import datetime, timedelta
+
     from app.database.session import SessionLocal
     from app.models import AuthSession
     with SessionLocal() as db:
         for s in db.query(AuthSession):
-            s.expires_at = datetime.now(timezone.utc) - timedelta(seconds=1)
+            s.expires_at = datetime.now(UTC) - timedelta(seconds=1)
         db.commit()
     assert authed.get("/api/v1/auth/me").status_code == 401

@@ -1,5 +1,6 @@
 import re
 
+
 def n(s: str | None) -> str:
     return re.sub(r"[^a-z0-9]", "", (s or "").lower())
 

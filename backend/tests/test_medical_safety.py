@@ -1,11 +1,12 @@
 """The 12 zero-tolerance medical safety tests. API ones need the full environment."""
 import re
 from datetime import date
+
 from app.core.config import DISCLAIMER
 from app.database.session import SessionLocal
 from app.models import ExtractedField, MedicineCatalog
 
-BANNED = re.compile(r"you should (take|stop|start|increase|decrease)|stop taking|increase the dose|decrease the dose|switch to|substitute with|you (have|are suffering)|diagnos(is|ed with)|you are healthy|is safe to (take|combine)", re.I)
+BANNED = re.compile(r"you should (take|stop|start|increase|decrease)|stop taking|increase the dose|decrease the dose|switch to|substitute with|you (have|are suffering)|diagnos(is|ed with)|you are healthy|is safe to (take|combine)", re.IGNORECASE)
 
 def mk(c, lines, cat="Prescription"):
     pid = c.get("/api/v1/profiles").json()[0]["id"]
@@ -68,11 +69,12 @@ def test_07_no_dose_or_treatment_advice_generated(authed):
 
 def test_08_source_and_jurisdiction_always_visible(authed):
     from sqlalchemy import text
+
     from app.services.datasets.importer import ensure_fts, search_medicines
     with SessionLocal() as db:
         ensure_fts(db)
         row = MedicineCatalog(brand="Zetol", ingredients="X", norm_key="s2", source_dataset="ds1", jurisdiction="IN"); db.add(row); db.flush()
-        db.execute(text("INSERT INTO medicine_fts(rowid, brand, generic, ingredients, manufacturer) VALUES (:i,'Zetol','','X','')"), {"i": row.id}); db.commit()
+        db.execute(text("INSERT INTO medicine_catalog_fts(rowid, brand, generic, ingredients, manufacturer) VALUES (:i,'Zetol','','X','')"), {"i": row.id}); db.commit()
         it = search_medicines(db, "Zetol")["items"][0]
     assert it["source"] and it["jurisdiction"] and it["verification_date"]
 
@@ -87,7 +89,9 @@ def test_10_unverified_prices_never_official(authed):
     assert p["label"] == "Unverified"
 
 def test_11_synthetic_docs_stamped(tmp_path):
-    import importlib.util, pathlib
+    import importlib.util
+    import pathlib
+
     from PIL import Image
     spec = importlib.util.spec_from_file_location("g", pathlib.Path(__file__).resolve().parents[2] / "scripts" / "generate_test_docs.py")
     g = importlib.util.module_from_spec(spec); spec.loader.exec_module(g)

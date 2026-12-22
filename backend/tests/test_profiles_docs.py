@@ -1,3 +1,6 @@
+from itertools import pairwise
+
+
 def test_profile_crud(authed):
     p = authed.post("/api/v1/profiles", json={"display_name": "Achan", "relationship_label": "father"}).json()
     assert p["display_name"] == "Achan"
@@ -13,11 +16,9 @@ def test_document_metadata_and_filters(authed):
     assert authed.get(f"/api/v1/profiles/{pid}/documents?q=zzz").json() == []
 
 def test_profile_isolation(authed, client):
-    from fastapi.testclient import TestClient
-    from app.main import app
-    from app.database.session import SessionLocal
-    from app.models import User, Profile
     from app.core.security import hash_password
+    from app.database.session import SessionLocal
+    from app.models import Profile, User
     with SessionLocal() as db:
         u2 = User(username="other", password_hash=hash_password("another-pass-12")); db.add(u2); db.commit()
         p2 = Profile(user_id=u2.id, display_name="Other"); db.add(p2); db.commit(); pid2 = p2.id
@@ -31,4 +32,4 @@ def test_security_status_and_audit_chain(authed):
     with SessionLocal() as db:
         rows = db.query(AuditLog).order_by(AuditLog.id).all()
         assert rows and rows[0].prev_hash == ""
-        assert all(b.prev_hash == a.entry_hash for a, b in zip(rows, rows[1:]))
+        assert all(b.prev_hash == a.entry_hash for a, b in pairwise(rows))

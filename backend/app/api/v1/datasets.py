@@ -1,13 +1,21 @@
 import json
+from collections import Counter
+
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
+
 from app.auth.deps import current_user
 from app.core.audit import audit
 from app.database.session import get_db
 from app.models import DatasetImport, DatasetRegistry, MedicineCatalog, User
-from app.services.datasets.governance import LICENCE_STATES, ZONE_FOR_STATE, find_archive
+from app.services.datasets.governance import (
+    LICENCE_STATES,
+    ZONE_FOR_STATE,
+    find_archive,
+    quarantine_reason,
+)
 from app.services.datasets.importer import import_archive, search_medicines
 
 router = APIRouter(prefix="/api/v1")
@@ -16,9 +24,35 @@ router = APIRouter(prefix="/api/v1")
 def list_datasets(u: User = Depends(current_user), db: Session = Depends(get_db)):
     archive = find_archive()
     regs = db.scalars(select(DatasetRegistry).order_by(DatasetRegistry.dataset_id)).all()
+    latest_imports = {}
+    for imported in db.scalars(select(DatasetImport).order_by(DatasetImport.created_at.desc())):
+        latest_imports.setdefault(imported.dataset_id, imported)
+    zone_counts = Counter(reg.zone for reg in regs)
+    datasets = []
+    for reg in regs:
+        latest = latest_imports.get(reg.dataset_id)
+        report = json.loads(latest.report or "{}") if latest else {}
+        reason = ""
+        if reg.zone == "quarantined":
+            if report.get("licence_state") == reg.licence_state:
+                reason = report.get("quarantine_reason", "")
+            if not reason:
+                reason = quarantine_reason(reg.kind, reg.licence_state)
+        datasets.append({
+            "dataset_id": reg.dataset_id,
+            "kind": reg.kind,
+            "licence_state": reg.licence_state,
+            "zone": reg.zone,
+            "source": reg.source,
+            "sha256": reg.sha256,
+            "file": reg.file,
+            "source_rows": report.get("rows", 0),
+            "imported_rows": latest.imported_count if latest else 0,
+            "latest_import_status": latest.status if latest else "",
+            "quarantine_reason": reason,
+        })
     return {"archive_found": bool(archive), "catalogue_rows": db.scalar(select(func.count(MedicineCatalog.id))),
-            "datasets": [{"dataset_id": r.dataset_id, "kind": r.kind, "licence_state": r.licence_state, "zone": r.zone,
-                          "source": r.source, "sha256": r.sha256, "file": r.file} for r in regs]}
+            "zone_counts": dict(zone_counts), "datasets": datasets}
 
 @router.post("/datasets/import")
 def run_import(u: User = Depends(current_user), db: Session = Depends(get_db)):
@@ -36,8 +70,8 @@ def set_licence(reg_id: str, body: LicenceIn, u: User = Depends(current_user), d
     r = db.scalar(select(DatasetRegistry).where(DatasetRegistry.dataset_id == reg_id))
     if not r:
         raise HTTPException(404, "Dataset not found")
-    if r.kind == "nppa" and body.licence_state in ("VERIFIED_APPROVED", "VERIFIED_RESTRICTED"):
-        raise HTTPException(409, "NPPA-attributed data stays quarantined until provenance and price semantics are verified")
+    if body.licence_state in ("VERIFIED_APPROVED", "VERIFIED_RESTRICTED", "RESEARCH_ONLY"):
+        raise HTTPException(409, "Licence promotions require a matching reviewed licence audit record and re-import")
     r.licence_state = body.licence_state
     r.zone = ZONE_FOR_STATE[body.licence_state]
     db.commit()

@@ -3,28 +3,51 @@ import hashlib
 import io
 import json
 import zipfile
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 
-from sqlalchemy import select, text
+from sqlalchemy import insert, select, text
 from sqlalchemy.orm import Session
 
 from app.models import DatasetImport, DatasetRegistry, MedicineCatalog
 from app.services.datasets import audit as A
 from app.services.datasets.governance import (
+    CATALOG_ELIGIBLE,
     DATA,
+    LICENCE_STATES,
     ZONE_FOR_STATE,
     can_enter_catalogue,
     classify_kind,
     ensure_dirs,
     find_archive,
+    quarantine_reason,
     sha256_file,
 )
 
 
 def ensure_fts(db: Session) -> None:
     """FTS5 index over the NON-SENSITIVE medicine catalogue only."""
-    db.execute(text("CREATE VIRTUAL TABLE IF NOT EXISTS medicine_fts USING fts5(brand, generic, ingredients, manufacturer)"))
+    exists = db.scalar(text(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='medicine_catalog_fts'"
+    ))
+    db.execute(text(
+        "CREATE VIRTUAL TABLE IF NOT EXISTS medicine_catalog_fts "
+        "USING fts5(brand, generic, ingredients, manufacturer)"
+    ))
+    if not exists:
+        _rebuild_fts(db)
+    db.commit()
+
+def _rebuild_fts(db: Session) -> None:
+    db.execute(text("DELETE FROM medicine_catalog_fts"))
+    db.execute(text(
+        "INSERT INTO medicine_catalog_fts(rowid, brand, generic, ingredients, manufacturer) "
+        "SELECT id, brand, generic, ingredients, manufacturer FROM medicine_catalog"
+    ))
+
+def rebuild_fts(db: Session) -> None:
+    ensure_fts(db)
+    _rebuild_fts(db)
     db.commit()
 
 def safe_members(z: zipfile.ZipFile):
@@ -38,22 +61,102 @@ def missing_archive_report(base: Path = DATA) -> dict:
     ensure_dirs(base)
     rep = {"status": "archive_missing", "searched": ["MEDPLAIN_DATASET_ZIP", "workspace", "data/imports"],
            "message": "MedPlain_Datasets.zip not found. Framework is ready; place the file in data/imports/ and re-run.",
-           "generated_at": datetime.now(timezone.utc).isoformat()}
+           "generated_at": datetime.now(UTC).isoformat()}
     (base / "reports" / "dataset_missing_archive.json").write_text(json.dumps(rep, indent=2))
     return rep
 
 def _read_csv(data: bytes) -> list[dict]:
     return list(csv.DictReader(io.StringIO(data.decode("utf-8-sig", errors="replace"))))
 
+def _audit_json_records(data: bytes) -> list[dict]:
+    try:
+        payload = json.loads(data)
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return []
+    if isinstance(payload, list):
+        return [row for row in payload if isinstance(row, dict)]
+    if not isinstance(payload, dict):
+        return []
+    for key in ("licence_audit", "license_audit", "records", "entries", "datasets"):
+        value = payload.get(key)
+        if isinstance(value, list):
+            return [row for row in value if isinstance(row, dict)]
+        if isinstance(value, dict):
+            if "licence_state" in value or "license_state" in value:
+                return [value]
+            return [
+                {"file": file, **row}
+                for file, row in value.items()
+                if isinstance(row, dict)
+            ]
+    if "licence_state" in payload or "license_state" in payload:
+        return [payload]
+    return []
+
 def _licences(z: zipfile.ZipFile) -> dict[str, dict]:
-    out = {}
+    entries = {}
+    ambiguous = set()
     for info in safe_members(z):
-        if "licen" in info.filename.lower() and info.filename.lower().endswith(".csv"):
-            for r in _read_csv(z.read(info)):
-                key = (r.get("dataset_id") or r.get("file") or "").strip().lower()
-                if key:
-                    out[key] = r
-    return out
+        filename = PurePosixPath(info.filename).name.lower()
+        is_legacy_csv = filename in {"licences.csv", "licenses.csv"}
+        is_audit_file = (
+            ("licence" in filename or "license" in filename)
+            and ("audit" in filename or "registry" in filename or "manifest" in filename)
+        )
+        if not (is_legacy_csv or is_audit_file):
+            continue
+        if filename.endswith(".csv"):
+            records = _read_csv(z.read(info))
+        elif filename.endswith(".json"):
+            records = _audit_json_records(z.read(info))
+        else:
+            continue
+        for record in records:
+            aliases = (
+                record.get("archive_path"),
+                record.get("dataset_path"),
+                record.get("path"),
+                record.get("file"),
+                record.get("filename"),
+                record.get("dataset_id"),
+            )
+            for alias in aliases:
+                key = alias.strip().lower() if isinstance(alias, str) else ""
+                if not key:
+                    continue
+                if key in entries and entries[key] != record:
+                    ambiguous.add(key)
+                else:
+                    entries[key] = record
+    for key in ambiguous:
+        entries.pop(key, None)
+    return entries
+
+def _is_true(value: str | bool | None) -> bool:
+    return str(value).strip().lower() in {"1", "true", "yes"}
+
+def _licence_state(record: dict, kind: str) -> tuple[str, str]:
+    if not record:
+        return "LICENSE_UNVERIFIED", "No matching licence audit record was found."
+    requested = (record.get("licence_state") or record.get("license_state") or "").strip().upper()
+    if requested not in LICENCE_STATES:
+        return "LICENSE_UNVERIFIED", "The matching licence record has no recognized licence_state."
+    if requested in CATALOG_ELIGIBLE or requested == "RESEARCH_ONLY":
+        evidence = record.get("evidence_url") or record.get("evidence") or record.get("evidence_reference")
+        reviewer = record.get("reviewed_by") or record.get("reviewer")
+        reviewed_at = record.get("reviewed_at")
+        if not evidence or not reviewer or not reviewed_at:
+            return "LICENSE_UNVERIFIED", "The licence record lacks evidence, reviewer, or review date."
+    if (
+        kind == "nppa"
+        and requested in CATALOG_ELIGIBLE
+        and (
+            not _is_true(record.get("provenance_verified"))
+            or not _is_true(record.get("price_semantics_verified"))
+        )
+    ):
+        return "LICENSE_UNVERIFIED", "NPPA provenance and price semantics are not both verified."
+    return requested, ""
 
 def import_archive(db: Session, zip_path: Path | None = None, base: Path = DATA) -> dict:
     ensure_dirs(base); ensure_fts(db)
@@ -76,16 +179,26 @@ def import_archive(db: Session, zip_path: Path | None = None, base: Path = DATA)
                 continue
             ds_id = f"{archive_sha[:8]}:{info.filename}"
             lrow = lic.get(info.filename.lower()) or lic.get(name.lower()) or {}
-            state = (lrow.get("licence_state") or "LICENSE_UNVERIFIED").strip().upper()
-            if kind == "nppa":
-                state = "LICENSE_UNVERIFIED" if state in ("VERIFIED_APPROVED", "VERIFIED_RESTRICTED") and not lrow.get("provenance_verified") else state
+            state, audit_issue = _licence_state(lrow, kind)
             reg = db.scalar(select(DatasetRegistry).where(DatasetRegistry.dataset_id == ds_id))
             if not reg:
                 reg = DatasetRegistry(dataset_id=ds_id, kind=kind, source=lrow.get("source", ""), url=lrow.get("url", ""),
                                       retrieval_date=lrow.get("retrieval_date", ""), version=lrow.get("version", ""),
                                       file=info.filename, sha256=sha, licence_state=state)
                 db.add(reg)
-            reg.zone = "quarantined" if kind == "nppa" else ("synthetic" if kind in ("lab_requisition", "prescription_ocr") and state not in ("PROHIBITED",) else ZONE_FOR_STATE.get(reg.licence_state, "quarantined"))
+            elif state in CATALOG_ELIGIBLE or state == "RESEARCH_ONLY":
+                reg.licence_state = state
+            elif reg.licence_state in CATALOG_ELIGIBLE or reg.licence_state == "RESEARCH_ONLY":
+                reg.licence_state = "LICENSE_UNVERIFIED"
+            elif state in ("PENDING_REVIEW", "PROHIBITED"):
+                reg.licence_state = state
+            reg.zone = (
+                "quarantined"
+                if kind == "nppa"
+                else "synthetic"
+                if kind in ("lab_requisition", "prescription_ocr") and reg.licence_state in CATALOG_ELIGIBLE
+                else ZONE_FOR_STATE.get(reg.licence_state, "quarantined")
+            )
             db.commit()
             if db.scalar(select(DatasetImport).where(DatasetImport.dataset_id == ds_id, DatasetImport.sha256 == sha)):
                 results.append({"file": info.filename, "status": "already_imported"}); continue
@@ -98,42 +211,64 @@ def import_archive(db: Session, zip_path: Path | None = None, base: Path = DATA)
                     status = "imported"
                 else:
                     status = "held_not_imported"
-                    rep["reason"] = f"kind={kind}, licence_state={reg.licence_state}: not eligible for the medicine catalogue"
+                    rep["quarantine_reason"] = quarantine_reason(kind, reg.licence_state, audit_issue)
             else:
                 status = "registered_file_only"
+                if reg.zone == "quarantined":
+                    rep["quarantine_reason"] = quarantine_reason(kind, reg.licence_state, audit_issue)
+            rep["licence_state"] = reg.licence_state
             db.add(DatasetImport(dataset_id=ds_id, sha256=sha, status=status, imported_count=imported,
                                  rejected_count=rejected, report=json.dumps(rep)))
             db.commit()
             results.append({"file": info.filename, "kind": kind, "licence_state": reg.licence_state,
-                            "status": status, "imported": imported, "rejected": rejected})
+                            "zone": reg.zone, "status": status, "imported": imported, "rejected": rejected,
+                            "quarantine_reason": rep.get("quarantine_reason", "")})
+    rebuild_fts(db)
     out = {"status": "done", "archive_sha256": archive_sha, "files": results}
     (base / "reports" / f"dataset_import_{archive_sha[:12]}.json").write_text(json.dumps(out, indent=2))
     return out
 
 def _load_catalogue(db: Session, rows: list[dict], ds_id: str, reg: DatasetRegistry) -> tuple[int, int]:
     imported = rejected = 0
-    seen = {k for (k,) in db.execute(select(MedicineCatalog.norm_key).where(MedicineCatalog.source_dataset == ds_id))}
-    for r in rows:
-        brand = A.pick(r, "brand")
-        if not brand:
-            rejected += 1; continue
-        key = A.norm_key(r, ds_id)
-        if key in seen:
-            rejected += 1; continue
-        seen.add(key)
-        row = MedicineCatalog(brand=brand, generic=A.pick(r, "generic"), ingredients=A.pick(r, "ingredients"),
-                              strength_raw=A.pick(r, "strength"), strength_norm=A.norm_strength(A.pick(r, "strength")),
-                              form_raw=A.pick(r, "form"), form_norm=A.norm_form(A.pick(r, "form")),
-                              release_type=A.pick(r, "release_type"), route=A.pick(r, "route"),
-                              manufacturer=A.pick(r, "manufacturer"), source_dataset=ds_id,
-                              verification_date=reg.retrieval_date, norm_key=key)
-        db.add(row); db.flush()
-        db.execute(text("INSERT INTO medicine_fts(rowid, brand, generic, ingredients, manufacturer) VALUES (:i,:b,:g,:n,:m)"),
-                   {"i": row.id, "b": row.brand, "g": row.generic, "n": row.ingredients, "m": row.manufacturer})
-        imported += 1
-        if imported % 5000 == 0:
+    for start in range(0, len(rows), 5000):
+        batch = []
+        keys = set()
+        for row in rows[start:start + 5000]:
+            brand = A.pick(row, "brand")
+            if not brand:
+                rejected += 1
+                continue
+            key = A.norm_key(row, ds_id)
+            if key in keys:
+                rejected += 1
+                continue
+            keys.add(key)
+            batch.append({
+                "brand": brand,
+                "generic": A.pick(row, "generic"),
+                "ingredients": A.pick(row, "ingredients"),
+                "strength_raw": A.pick(row, "strength"),
+                "strength_norm": A.norm_strength(A.pick(row, "strength")),
+                "form_raw": A.pick(row, "form"),
+                "form_norm": A.norm_form(A.pick(row, "form")),
+                "release_type": A.pick(row, "release_type"),
+                "route": A.pick(row, "route"),
+                "manufacturer": A.pick(row, "manufacturer"),
+                "source_dataset": ds_id,
+                "verification_date": reg.retrieval_date,
+                "norm_key": key,
+            })
+        if not batch:
+            continue
+        existing = set(db.scalars(
+            select(MedicineCatalog.norm_key).where(MedicineCatalog.norm_key.in_(keys))
+        ))
+        new_rows = [item for item in batch if item["norm_key"] not in existing]
+        rejected += len(batch) - len(new_rows)
+        if new_rows:
+            db.execute(insert(MedicineCatalog), new_rows)
+            imported += len(new_rows)
             db.commit()
-    db.commit()
     return imported, rejected
 
 def search_medicines(db: Session, q: str, limit: int = 20, offset: int = 0) -> dict:
@@ -146,10 +281,15 @@ def search_medicines(db: Session, q: str, limit: int = 20, offset: int = 0) -> d
     ensure_fts(db)
     match = " ".join(f'"{t}"*' for t in toks)
     ids = [r[0] for r in db.execute(text(
-        "SELECT medicine_fts.rowid FROM medicine_fts JOIN medicine_catalog c ON c.id = medicine_fts.rowid "
-        "WHERE medicine_fts MATCH :m ORDER BY (lower(c.brand) = :exact) DESC, bm25(medicine_fts) LIMIT :l OFFSET :o"),
+        "SELECT medicine_catalog_fts.rowid FROM medicine_catalog_fts "
+        "JOIN medicine_catalog c ON c.id = medicine_catalog_fts.rowid "
+        "WHERE medicine_catalog_fts MATCH :m "
+        "ORDER BY (lower(c.brand) = :exact) DESC, bm25(medicine_catalog_fts), medicine_catalog_fts.rowid "
+        "LIMIT :l OFFSET :o"),
         {"m": match, "exact": q.strip().lower(), "l": limit, "o": offset})]
-    total = db.execute(text("SELECT count(*) FROM medicine_fts WHERE medicine_fts MATCH :m"), {"m": match}).scalar()
+    total = db.execute(text(
+        "SELECT count(*) FROM medicine_catalog_fts WHERE medicine_catalog_fts MATCH :m"
+    ), {"m": match}).scalar()
     rows = {r.id: r for r in db.scalars(select(MedicineCatalog).where(MedicineCatalog.id.in_(ids)))} if ids else {}
     items = []
     for i in ids:

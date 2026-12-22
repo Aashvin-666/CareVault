@@ -42,6 +42,19 @@ def can_enter_catalogue(state: str, kind: str) -> bool:
     """Only licence-approved, non-NPPA, non-synthetic data may enter the medicine catalogue."""
     return state in CATALOG_ELIGIBLE and kind == "catalogue"
 
+def quarantine_reason(kind: str, state: str, audit_issue: str = "") -> str:
+    if kind == "nppa":
+        return "NPPA-attributed data lacks independently verified official-record provenance and price semantics; it is excluded from clinical and price queries."
+    if state == "PENDING_REVIEW":
+        return "Licence and provenance review is pending."
+    if state == "PROHIBITED":
+        return "The licence review prohibits use of this file."
+    if audit_issue:
+        return audit_issue
+    if state == "LICENSE_UNVERIFIED":
+        return "No matching licence audit with review evidence was found; the file remains quarantined."
+    return "This dataset is not approved for its requested use."
+
 def classify_kind(name: str) -> str:
     n = name.lower()
     if "nppa" in n:

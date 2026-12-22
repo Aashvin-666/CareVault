@@ -1,6 +1,7 @@
-from app.services.prescriptions.parser import parse_rx_line
-from app.services.prescriptions.matcher import match_candidates
 from app.services.medicines.duplicates import review, split_ingredients
+from app.services.prescriptions.matcher import match_candidates
+from app.services.prescriptions.parser import parse_rx_line
+
 
 def test_basic_candidate_parse():
     i = parse_rx_line("1. Tab. Paracetamol 500 mg   1-0-1   x 5d   PC")

@@ -1,7 +1,11 @@
-import os, sqlite3
+import os
+import sqlite3
+
 import pytest
+
 from app.core import crypto
 from app.services import backup as B
+
 
 @pytest.fixture(autouse=True)
 def keydir(tmp_path, monkeypatch):
@@ -39,6 +43,7 @@ def test_backup_restore_roundtrip(tmp_path):
     new_db, new_docs = tmp_path / "r" / "m.db", tmp_path / "r" / "documents"; new_db.parent.mkdir()
     res = B.restore_backup(blob, "correct horse battery", new_db, new_docs, tmp_path / "newkeys")
     assert res["restored_documents"] == 1 and sqlite3.connect(new_db).execute("select x from t").fetchone()[0] == "hello"
+    assert sqlite3.connect(new_db).execute("PRAGMA quick_check").fetchone()[0] == "ok"
     assert crypto.decrypt_bytes((new_docs / "a.png").read_bytes(), b"a.png", key=key) == b"img"
 
 def test_backup_wrong_passphrase_tamper_and_garbage(tmp_path):

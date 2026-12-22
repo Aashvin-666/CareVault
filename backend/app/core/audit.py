@@ -1,7 +1,10 @@
 import hashlib
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+
 from app.models import AuditLog
+
 
 def audit(db: Session, action: str, user_id: str | None = None, detail: str = "") -> None:
     """Hash-chained entry. Never pass passwords, tokens or PHI in detail."""

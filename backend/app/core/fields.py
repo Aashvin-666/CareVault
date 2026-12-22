@@ -1,6 +1,8 @@
 import base64
+
 from sqlalchemy import Text
 from sqlalchemy.types import TypeDecorator
+
 from app.core.crypto import decrypt_bytes, encrypt_bytes
 
 

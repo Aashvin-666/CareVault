@@ -1,7 +1,9 @@
 from datetime import date
+
+from app.core.config import DISCLAIMER
 from app.database.session import SessionLocal
 from app.models import ExtractedField
-from app.core.config import DISCLAIMER
+
 
 def rx(c, lines):
     pid = c.get("/api/v1/profiles").json()[0]["id"]

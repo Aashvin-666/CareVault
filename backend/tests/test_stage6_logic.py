@@ -1,9 +1,10 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
-from app.services.packaging.parser import parse_packaging, diff_payload, decode_codes
+
+from app.services.bills.parser import check, parse_bill
+from app.services.market.prices import ADAPTERS, label, validate
 from app.services.packaging.nsq import match_notices, validate_row
-from app.services.bills.parser import parse_bill, check
-from app.services.market.prices import label, validate, ADAPTERS
+from app.services.packaging.parser import decode_codes, diff_payload, parse_packaging
 from app.services.pairing import rules as P
 
 PACK = """Paracetamol Tablets IP 500 mg
@@ -64,7 +65,7 @@ def test_price_labels_and_validation():
 
 def test_pairing_rules():
     c = P.new_code(); assert len(c) == 8 and c.isdigit() and P.code_hash(c) != c
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     assert P.code_usable(False, now + timedelta(seconds=60)) and not P.code_usable(True, now + timedelta(seconds=60))
     assert not P.code_usable(False, now - timedelta(seconds=1))
     assert 119 <= (P.expiry(now) - now).total_seconds() <= 121

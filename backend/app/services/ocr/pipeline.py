@@ -1,12 +1,15 @@
 import io
 import json
 from dataclasses import dataclass
-from datetime import datetime, timezone
-from PIL import Image, ImageOps, ImageFilter
+from datetime import UTC, datetime
+
+from PIL import Image, ImageFilter, ImageOps
 from sqlalchemy import delete
 from sqlalchemy.orm import Session
-from app.models import (Document, DocumentFile, DocumentPage, ExtractedField, ExtractionJob)
+
+from app.models import Document, DocumentFile, DocumentPage, ExtractedField, ExtractionJob
 from app.services.documents.storage import read_plain
+
 
 class OcrUnavailable(Exception):
     pass
@@ -100,7 +103,7 @@ def run_job(db: Session, job_id: str) -> None:
     job = db.get(ExtractionJob, job_id)
     doc = db.get(Document, job.document_id)
     f = db.query(DocumentFile).filter_by(document_id=doc.id).one()
-    job.status, job.started_at, job.attempts, job.error_category = "running", datetime.now(timezone.utc), job.attempts + 1, None
+    job.status, job.started_at, job.attempts, job.error_category = "running", datetime.now(UTC), job.attempts + 1, None
     _set(db, job, "validate", 5)
     doc.status = "processing"
     try:
@@ -128,11 +131,11 @@ def run_job(db: Session, job_id: str) -> None:
         job.engine_used = ",".join(sorted(engines))
     except OcrUnavailable:
         doc.status, job.status, job.error_category = "ocr_failed", "failed", "ocr_unavailable"
-    except Exception:
+    except Exception:  # noqa: BLE001 -- unexpected worker failures must leave an explicit failed job.
         db.rollback()
         doc = db.get(Document, job.document_id); job = db.get(ExtractionJob, job_id)
         doc.status, job.status, job.error_category = "ocr_failed", "failed", "processing_error"
-    job.completed_at = datetime.now(timezone.utc)
+    job.completed_at = datetime.now(UTC)
     db.commit()
 
 def recover_interrupted(db: Session) -> int:

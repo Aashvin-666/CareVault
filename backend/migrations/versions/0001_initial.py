@@ -1,7 +1,8 @@
 """initial stage 1 schema"""
 from alembic import op
-from app.database.session import Base
+
 import app.models  # noqa: F401
+from app.database.session import Base
 
 revision = "0001"
 down_revision = None

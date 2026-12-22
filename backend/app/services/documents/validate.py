@@ -1,5 +1,6 @@
 import io
 from dataclasses import dataclass
+
 from PIL import Image
 
 SIGNATURES = [
@@ -45,7 +46,7 @@ def validate_bytes(data: bytes, declared: str | None, max_pixels: int, max_pages
             doc = fitz.open(stream=data, filetype="pdf")
         except ImportError:
             return d
-        except Exception:
+        except (RuntimeError, ValueError):
             raise UploadRejected(422, "Malformed PDF")
         if doc.needs_pass or doc.is_encrypted:
             raise UploadRejected(422, "Encrypted PDFs are not supported")
@@ -63,7 +64,7 @@ def validate_bytes(data: bytes, declared: str | None, max_pixels: int, max_pages
         raise
     except (Image.DecompressionBombError, Image.DecompressionBombWarning):
         raise UploadRejected(413, "Image dimensions too large")
-    except Exception:
+    except (OSError, SyntaxError, ValueError):
         raise UploadRejected(422, "Corrupt image")
     finally:
         Image.MAX_IMAGE_PIXELS = prev

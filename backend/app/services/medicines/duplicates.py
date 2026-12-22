@@ -13,7 +13,7 @@ def base_ingredient(s: str) -> str:
 def split_ingredients(s: str | None) -> list[str]:
     if not s:
         return []
-    parts = re.split(r"\+|,|;|/|\band\b", s, flags=re.I)
+    parts = re.split(r"\+|,|;|/|\band\b", s, flags=re.IGNORECASE)
     return [b for b in (base_ingredient(p) for p in parts) if b]
 
 def review(items: list[dict]) -> dict:

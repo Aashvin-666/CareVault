@@ -1,13 +1,18 @@
 """The 18 security tests. Names map to the list in the project brief."""
 import io
+import json
+from datetime import UTC
+
 import pytest
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 from PIL import Image
+
 from app.core.crypto import MAGIC
 from app.database.session import SessionLocal, engine
 from app.main import app
 from app.models import AuditLog
+
 
 def png(w=20, h=20):
     b = io.BytesIO(); Image.new("RGB", (w, h), "white").save(b, "PNG"); return b.getvalue()
@@ -59,10 +64,11 @@ def test_07_no_route_bypasses_auth(client):
                 assert resp.status_code == 401 or resp.status_code in (404, 405)
 
 def test_08_session_expiry(authed):
-    from datetime import datetime, timedelta, timezone
+    from datetime import datetime, timedelta
+
     from app.models import AuthSession
     with SessionLocal() as db:
-        for s in db.query(AuthSession): s.expires_at = datetime.now(timezone.utc) - timedelta(seconds=1)
+        for s in db.query(AuthSession): s.expires_at = datetime.now(UTC) - timedelta(seconds=1)
         db.commit()
     assert authed.get("/api/v1/auth/me").status_code == 401
 
@@ -102,7 +108,13 @@ def test_12_csv_formula_injection_neutralised(authed):
 
 def test_13_no_secret_leakage(authed):
     for url in ("/api/v1/auth/me", "/api/v1/profiles", "/api/v1/security/status", "/api/v1/security/crypto-status", "/api/v1/capabilities", "/api/v1/security/audit"):
-        t = authed.get(url).text.lower()
+        response = authed.get(url)
+        if url == "/api/v1/security/status":
+            payload = response.json()
+            assert payload.pop("password_hashing", None) == "argon2id"
+            t = json.dumps(payload).lower()
+        else:
+            t = response.text.lower()
         assert "password_hash" not in t and "token_hash" not in t and "$argon2" not in t and "master" not in t.replace("master key hex", ""), url
     r = authed.post("/api/v1/auth/login", json={"username": "owner", "password": "correct-horse-1"})
     sc = r.headers["set-cookie"].lower()
@@ -118,8 +130,9 @@ def test_14_no_phi_in_audit_logs_or_log_output(authed, caplog):
     assert marker not in blob and marker not in authed.get("/api/v1/security/audit").text and marker not in caplog.text
 
 def test_15_no_unconsented_external_calls(authed):
-    from app.api.v1.plan import http_client
     import httpx
+
+    from app.api.v1.plan import http_client
     calls = []
     app.dependency_overrides[http_client] = lambda: httpx.Client(transport=httpx.MockTransport(lambda req: calls.append(req) or httpx.Response(200, json={})))
     try:
@@ -130,8 +143,8 @@ def test_15_no_unconsented_external_calls(authed):
         app.dependency_overrides.pop(http_client, None)
 
 def test_16_files_and_text_encrypted_at_rest(authed):
+    from app.models import DocumentFile, ExtractedField
     from app.services.documents.storage import docs_dir
-    from app.models import ExtractedField, DocumentFile
     r = upload(authed); assert r.status_code == 201
     did = r.json()["document_id"]
     with SessionLocal() as db:

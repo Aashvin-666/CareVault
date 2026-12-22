@@ -7,10 +7,10 @@ FREQ = {"od": ("once daily", False), "qd": ("once daily", False), "bd": ("twice 
 SLOTS = ["morning", "noon", "night"]
 FORMS = {"tab": "tablet", "tablet": "tablet", "cap": "capsule", "capsule": "capsule", "syp": "syrup", "syrup": "syrup",
          "inj": "injection", "oint": "ointment", "susp": "suspension", "drops": "drops", "gel": "gel", "cream": "cream"}
-STRENGTH = re.compile(r"(\d+(?:\.\d+)?)\s*(mg|mcg|µg|g|ml|iu|%)\b", re.I)
+STRENGTH = re.compile(r"(\d+(?:\.\d+)?)\s*(mg|mcg|µg|g|ml|iu|%)\b", re.IGNORECASE)
 PATTERN = re.compile(r"(?<![\d./])([0-9½¼¾.]+)\s*-\s*([0-9½¼¾.]+)\s*-\s*([0-9½¼¾.]+)(?:\s*-\s*([0-9½¼¾.]+))?(?![\d./])")
-DURATION = re.compile(r"(?:x|for)\s*(\d+)\s*(d|day|days|w|wk|wks|week|weeks|m|month|months)\b", re.I)
-PREFIX = re.compile(r"^\s*(?:\d+[.)]\s*)?(tab|tablet|cap|capsule|syp|syrup|inj|oint|susp|drops|gel|cream)\.?\s+", re.I)
+DURATION = re.compile(r"(?:x|for)\s*(\d+)\s*(d|day|days|w|wk|wks|week|weeks|m|month|months)\b", re.IGNORECASE)
+PREFIX = re.compile(r"^\s*(?:\d+[.)]\s*)?(tab|tablet|cap|capsule|syp|syrup|inj|oint|susp|drops|gel|cream)\.?\s+", re.IGNORECASE)
 
 @dataclass
 class RxItem:
@@ -43,7 +43,7 @@ def parse_rx_line(text: str) -> RxItem | None:
         item.strength = f"{sm.group(1)} {sm.group(2).lower().replace('µg', 'mcg')}"
         name = body[:sm.start()]
     else:
-        m = re.search(r"\b(od|qd|bd|bid|tds|tid|qid|hs|sos|prn)\b|\d\s*-\s*\d", body, re.I)
+        m = re.search(r"\b(od|qd|bd|bid|tds|tid|qid|hs|sos|prn)\b|\d\s*-\s*\d", body, re.IGNORECASE)
         name = body[:m.start()] if m else body
         item.ambiguities.append("strength_missing")
     item.name = name.strip(" .,-") or None
@@ -59,7 +59,7 @@ def parse_rx_line(text: str) -> RxItem | None:
             item.slots = [SLOTS[i] for i, p in enumerate(parts) if p != "0"]
             item.frequency_text = f"{sum(int(p) for p in parts)} dose(s) per day by pattern (morning-noon-night)"
     else:
-        codes = [c.lower() for c in re.findall(r"\b(od|qd|bd|bid|tds|tid|qid|hs|sos|prn)\b", body, re.I)]
+        codes = [c.lower() for c in re.findall(r"\b(od|qd|bd|bid|tds|tid|qid|hs|sos|prn)\b", body, re.IGNORECASE)]
         if len(set(codes)) > 1:
             item.ambiguities.append("multiple_frequency_codes")
         elif codes:
@@ -74,8 +74,8 @@ def parse_rx_line(text: str) -> RxItem | None:
         item.duration_days = n * (7 if u.startswith("w") else 30 if u.startswith("m") else 1)
     elif not item.is_prn:
         item.ambiguities.append("duration_missing")
-    if re.search(r"\b(ac|before food|before meals?)\b", body, re.I):
+    if re.search(r"\b(ac|before food|before meals?)\b", body, re.IGNORECASE):
         item.food_cue = "before food"
-    elif re.search(r"\b(pc|after food|after meals?)\b", body, re.I):
+    elif re.search(r"\b(pc|after food|after meals?)\b", body, re.IGNORECASE):
         item.food_cue = "after food"
     return item

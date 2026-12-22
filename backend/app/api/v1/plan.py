@@ -1,19 +1,35 @@
 import json
 from datetime import date, timedelta
+
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+
 from app.api.v1.documents import owned_doc  # noqa: F401
 from app.auth.deps import current_user, owned_profile
 from app.core.audit import audit
 from app.database.session import get_db
-from app.models import (CabinetItem, DoseLog, EmergencyEntry, FollowUp, InteractionReview, LabObservation, LabReport,
-                        MedicationSchedule, Document, Prescription, PrescriptionItem, SystemSetting, User)
+from app.models import (
+    CabinetItem,
+    Document,
+    DoseLog,
+    EmergencyEntry,
+    FollowUp,
+    InteractionReview,
+    LabObservation,
+    LabReport,
+    MedicationSchedule,
+    Prescription,
+    PrescriptionItem,
+    SystemSetting,
+    User,
+)
 from app.services.laboratory.glossary import entry as gloss
 from app.services.medicines import evidence as ev
-from app.services.medicines.duplicates import review as dup_review, split_ingredients
+from app.services.medicines.duplicates import review as dup_review
+from app.services.medicines.duplicates import split_ingredients
 from app.services.reports import exports as X
 from app.services.schedules import engine as E
 

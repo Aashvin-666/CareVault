@@ -1,7 +1,10 @@
 import io
+
 import pytest
 from PIL import Image
+
 from app.services.documents.validate import UploadRejected, sanitize_name, validate_bytes
+
 
 def png(w=10, h=10):
     b = io.BytesIO(); Image.new("RGB", (w, h), "white").save(b, "PNG"); return b.getvalue()

@@ -1,10 +1,13 @@
 from datetime import date
+
 import httpx
 import pytest
-from app.services.schedules import engine as E
+
+from app.core.config import DISCLAIMER
 from app.services.medicines import evidence as ev
 from app.services.reports import exports as X
-from app.core.config import DISCLAIMER
+from app.services.schedules import engine as E
+
 
 def S(**k):
     base = {"id": "s1", "name": "Met", "strength": "500 mg", "food_cue": None, "is_prn": False,

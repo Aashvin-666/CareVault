@@ -3,9 +3,9 @@ from decimal import Decimal, InvalidOperation
 
 NUM = r"\d+(?:,\d{3})*(?:\.\d{1,2})?|\d+"
 LINE = re.compile(rf"^(?P<name>[A-Za-z][A-Za-z0-9 .,()/%\-]*?)\s+(?P<qty>\d+)\s+(?P<rate>{NUM})\s+(?P<amt>{NUM})\s*$")
-TOTAL = re.compile(rf"^(?:grand\s*total|net\s*(?:amount|payable)|total\s*amount|bill\s*total|total)\s*[:.\-]?\s*(?:rs\.?|₹)?\s*(?P<v>{NUM})\s*$", re.I)
-BILLNO = re.compile(r"bill\s*(?:no|number)\.?\s*[:.\-]?\s*([A-Za-z0-9\-/]+)", re.I)
-DATE = re.compile(r"(?:date|dt)\s*[:.\-]?\s*(\d{4}-\d{2}-\d{2})", re.I)
+TOTAL = re.compile(rf"^(?:grand\s*total|net\s*(?:amount|payable)|total\s*amount|bill\s*total|total)\s*[:.\-]?\s*(?:rs\.?|₹)?\s*(?P<v>{NUM})\s*$", re.IGNORECASE)
+BILLNO = re.compile(r"bill\s*(?:no|number)\.?\s*[:.\-]?\s*([A-Za-z0-9\-/]+)", re.IGNORECASE)
+DATE = re.compile(r"(?:date|dt)\s*[:.\-]?\s*(\d{4}-\d{2}-\d{2})", re.IGNORECASE)
 
 def D(s: str) -> Decimal | None:
     try:

@@ -1,11 +1,13 @@
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
+
 from fastapi import Depends, HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from app.database.session import get_db
+
 from app.core.security import token_hash
-from app.models import AuthSession, User, Profile
+from app.database.session import get_db
+from app.models import AuthSession, Profile, User
 
 COOKIE = "mp_session"
 SAFE = {"GET", "HEAD", "OPTIONS"}
@@ -17,8 +19,8 @@ def current_session(request: Request, db: Session = Depends(get_db)) -> AuthSess
     s = db.scalar(select(AuthSession).where(AuthSession.token_hash == token_hash(tok)))
     if not s or s.revoked:
         raise HTTPException(401, "Invalid session")
-    exp = s.expires_at if s.expires_at.tzinfo else s.expires_at.replace(tzinfo=timezone.utc)
-    if exp <= datetime.now(timezone.utc):
+    exp = s.expires_at if s.expires_at.tzinfo else s.expires_at.replace(tzinfo=UTC)
+    if exp <= datetime.now(UTC):
         raise HTTPException(401, "Session expired")
     if request.method not in SAFE and request.headers.get("x-csrf-token") != s.csrf_token:
         raise HTTPException(403, "CSRF check failed")

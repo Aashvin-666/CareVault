@@ -2,8 +2,10 @@
 import os
 import sys
 from pathlib import Path
+
 from app.core.config import settings
 from app.services import backup as B
+
 
 def main(argv: list[str]) -> int:
     if len(argv) < 2 or argv[0] not in ("backup", "verify", "restore"):

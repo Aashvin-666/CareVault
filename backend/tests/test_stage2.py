@@ -1,10 +1,13 @@
 import io
+
 from PIL import Image
+
+from app.core.config import settings
 from app.database.session import SessionLocal
 from app.models import ExtractionJob
 from app.services.ocr import pipeline
 from app.services.ocr.pipeline import Line, OcrUnavailable, recover_interrupted, run_job
-from app.core.config import settings
+
 
 def png() -> bytes:
     b = io.BytesIO(); Image.new("RGB", (200, 100), "white").save(b, "PNG"); return b.getvalue()
@@ -19,7 +22,7 @@ def process(job_id):
         run_job(db, job_id)
 
 def test_upload_queues_job_and_hides_original_name(authed):
-    pid, r = up(authed, name="../../evil.png")
+    _, r = up(authed, name="../../evil.png")
     assert r.status_code == 201
     j = authed.get("/api/v1/jobs").json()[0]
     assert j["status"] == "queued"

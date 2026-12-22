@@ -2,3 +2,8 @@
 pythonpath=["."]
 [tool.ruff]
 line-length=100
+
+[tool.ruff.lint.per-file-ignores]
+# FastAPI uses Depends and request parameter declarations as default values.
+"app/api/v1/*.py" = ["B008"]
+"app/auth/deps.py" = ["B008"]

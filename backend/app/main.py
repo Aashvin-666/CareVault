@@ -1,18 +1,21 @@
 from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
-from app.api.v1.routes import router
-from app.api.v1.documents import router as docs_router
-from app.api.v1.datasets import router as ds_router
+from fastapi.responses import FileResponse, JSONResponse
+
+import app.models
 from app.api.v1.clinical import router as clin_router
+from app.api.v1.datasets import router as ds_router
+from app.api.v1.documents import router as docs_router
 from app.api.v1.plan import router as plan_router
+from app.api.v1.routes import router
+from app.api.v1.security import router as sec_router
 from app.api.v1.stage6 import router as s6_router
 from app.core import network
-from app.services.pairing.rules import check_access
-from fastapi.responses import FileResponse, JSONResponse
-from app.api.v1.security import router as sec_router
-from app.core.config import ROOT,  settings
+from app.core.config import ROOT, settings
 from app.database.session import Base, engine
-import app.models  # noqa: F401
+from app.services.pairing.rules import check_access
+
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
