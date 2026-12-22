@@ -2,6 +2,7 @@ import os
 import sqlite3
 import subprocess
 import sys
+from contextlib import closing
 from pathlib import Path
 
 from migrations.filters import include_object
@@ -30,7 +31,7 @@ def test_alembic_upgrade_from_empty_database(tmp_path):
         check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
-    with sqlite3.connect(tmp_path / "scratch.db") as db:
+    with closing(sqlite3.connect(tmp_path / "scratch.db")) as db:
         assert db.execute("PRAGMA quick_check").fetchone()[0] == "ok"
         assert db.execute(
             "SELECT version_num FROM alembic_version"

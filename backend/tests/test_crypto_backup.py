@@ -1,5 +1,6 @@
 import os
 import sqlite3
+from contextlib import closing
 
 import pytest
 
@@ -42,8 +43,10 @@ def test_backup_restore_roundtrip(tmp_path):
     assert b"hello" not in blob and key not in blob
     new_db, new_docs = tmp_path / "r" / "m.db", tmp_path / "r" / "documents"; new_db.parent.mkdir()
     res = B.restore_backup(blob, "correct horse battery", new_db, new_docs, tmp_path / "newkeys")
-    assert res["restored_documents"] == 1 and sqlite3.connect(new_db).execute("select x from t").fetchone()[0] == "hello"
-    assert sqlite3.connect(new_db).execute("PRAGMA quick_check").fetchone()[0] == "ok"
+    with closing(sqlite3.connect(new_db)) as restored:
+        assert res["restored_documents"] == 1
+        assert restored.execute("select x from t").fetchone()[0] == "hello"
+        assert restored.execute("PRAGMA quick_check").fetchone()[0] == "ok"
     assert crypto.decrypt_bytes((new_docs / "a.png").read_bytes(), b"a.png", key=key) == b"img"
 
 def test_backup_wrong_passphrase_tamper_and_garbage(tmp_path):
@@ -60,5 +63,6 @@ def test_restore_moves_existing_data_aside(tmp_path):
     blob = B.create_backup(db, docs, "correct horse battery")
     c = sqlite3.connect(db); c.execute("update t set x='changed'"); c.commit(); c.close()
     res = B.restore_backup(blob, "correct horse battery", db, docs, tmp_path / "k2")
-    assert sqlite3.connect(db).execute("select x from t").fetchone()[0] == "hello"
+    with closing(sqlite3.connect(db)) as restored:
+        assert restored.execute("select x from t").fetchone()[0] == "hello"
     assert os.path.exists(os.path.join(res["previous_data_moved_to"], "m.db"))

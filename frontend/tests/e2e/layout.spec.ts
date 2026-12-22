@@ -46,9 +46,8 @@ test.describe("layout and navigation", () => {
     }
   });
 
-  test("touch targets are at least 44px on mobile", async ({ page }) => {
+  test("interactive touch targets are at least 44px across viewports", async ({ page }) => {
     await signIn(page);
-    if (page.viewportSize()!.width >= 768) test.skip();
     const small = await page.$$eval("nav.fixed a, header button, main button, main a.btn", (els) =>
       els.map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0 && (r.height < 43.5 || r.width < 43.5)).length);
     expect(small).toBe(0);
