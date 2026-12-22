@@ -1,0 +1,13 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+:root { --bg:#f7f5f1; --fg:#0f172a; --card:#ffffff; --muted:#64748b; --teal:#0f766e; --line:#e2e8f0; }
+.dark { --bg:#0b1220; --fg:#e2e8f0; --card:#111a2e; --muted:#94a3b8; --teal:#2dd4bf; --line:#1e293b; }
+html, body, #root { min-height: 100%; }
+body { background: var(--bg); color: var(--fg); overflow-x: hidden; font-family: system-ui, sans-serif; }
+.simple-mode { font-size: 1.2rem; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 1rem; padding: 1rem; }
+.btn { min-height: 44px; min-width: 44px; padding: 0 1rem; border-radius: .75rem; background: var(--teal); color: #fff; font-weight: 600; }
+.btn-ghost { background: transparent; color: var(--fg); border: 1px solid var(--line); }
+.field { min-height: 44px; width: 100%; padding: 0 .75rem; border-radius: .75rem; border: 1px solid var(--line); background: var(--card); color: var(--fg); }
+.safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

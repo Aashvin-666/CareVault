@@ -1,0 +1,9 @@
+import importlib.util, pathlib
+from PIL import Image
+
+def test_generator_creates_stamped_docs(tmp_path):
+    spec = importlib.util.spec_from_file_location("gen", pathlib.Path(__file__).resolve().parents[2] / "scripts" / "generate_test_docs.py")
+    m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+    paths = m.generate(tmp_path)
+    assert len(paths) == 2 and all(Image.open(p).size == (1240, 1754) for p in paths)
+    assert "SYNTHETIC TEST DOCUMENT" in m.STAMP and "NOT VALID FOR MEDICAL USE" in m.STAMP
