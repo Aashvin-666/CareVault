@@ -5,11 +5,9 @@ const PASS = "e2e-password-123";
 
 async function signIn(page: Page) {
   await page.goto("/");
-  const create = page.getByRole("button", { name: /create local account/i });
   await page.getByLabel("Username").fill(USER);
   await page.getByLabel("Password").fill(PASS);
-  if (await create.isVisible()) await create.click();
-  else await page.getByRole("button", { name: /unlock/i }).click();
+  await page.locator("form").getByRole("button").first().click();
   await expect(page.getByText("Profiles are local data folders")).toBeVisible();
 }
 
@@ -56,20 +54,34 @@ test.describe("layout and navigation", () => {
     expect(small).toBe(0);
   });
 
+  test("upload control supports camera and gallery selection", async ({ page }) => {
+    await signIn(page);
+    await page.getByRole("link", { name: "Add" }).first().click();
+    const file = page.locator('input[type="file"]');
+    await expect(file).toHaveAttribute("capture", "environment");
+    await expect(file).toHaveAttribute("accept", /image\/jpeg/);
+    await expect(file).toHaveAttribute("accept", /image\/png/);
+    await expect(file).toHaveAttribute("accept", /application\/pdf/);
+  });
+
   test("privacy page shows not-ready pairing and disclaimer-free of fake scores", async ({ page }) => {
     await signIn(page);
-    await page.goto("/privacy");
+    await page.getByRole("link", { name: "Privacy" }).first().click();
     await expect(page.getByText("Not Ready").first()).toBeVisible();
     await expect(page.getByText(/health score/i)).toHaveCount(0);
   });
 
   test("language and mode toggles persist", async ({ page }) => {
     await signIn(page);
-    await page.goto("/settings");
+    const settingsLink = page.locator('a[href$="settings"]:visible').first();
+    await settingsLink.click();
     await page.getByLabel("Language").selectOption("ml");
     await page.getByLabel("Mode").selectOption("caregiver");
     await page.reload();
+    await signIn(page);
+    await settingsLink.click();
     await expect(page.getByLabel("Language")).toHaveValue("ml");
+    await expect(page.getByLabel("Mode")).toHaveValue("caregiver");
   });
 
   test("logout clears the view", async ({ page }) => {
