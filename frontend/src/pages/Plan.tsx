@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api } from "../services/api";
+import { api, saveFile } from "../services/api";
 import { useApp } from "../app/AppContext";
 import { t } from "../i18n";
 
@@ -81,14 +81,16 @@ export function Exports() {
   const qc = useQueryClient();
   const em = useQuery({ queryKey: ["em", pid], enabled: !!pid, queryFn: () => api<{ id: string; kind: string; text: string }[]>(`/profiles/${pid}/emergency`) });
   const [kind, setKind] = useState("allergy"); const [text, setText] = useState("");
+  const [dlErr, setDlErr] = useState("");
   const add = useMutation({ mutationFn: () => api(`/profiles/${pid}/emergency`, { method: "POST", body: JSON.stringify({ kind, text }) }), onSuccess: () => { setText(""); qc.invalidateQueries({ queryKey: ["em"] }); } });
   return (
     <div className="flex flex-col gap-3">
       <h1 className="text-2xl font-bold">Reports &amp; Emergency card</h1>
       <p className="text-sm text-[var(--muted)]">Exports include only values you confirmed, with the standard disclaimer.</p>
+      {dlErr && <p role="alert" className="text-red-600">{dlErr}</p>}
       {KINDS.map(([k, label]) => (
         <div key={k} className="card flex items-center justify-between gap-2 flex-wrap"><span>{label}</span>
-          <span className="flex gap-2">{["pdf", "csv", "json"].map((f) => <a key={f} className="btn btn-ghost flex items-center" href={`/api/v1/profiles/${pid}/exports/${k}?fmt=${f}`} download>{f.toUpperCase()}</a>)}</span></div>))}
+          <span className="flex gap-2">{["pdf", "csv", "json"].map((f) => <button key={f} className="btn btn-ghost flex items-center" aria-label={`${label} ${f.toUpperCase()}`} onClick={() => { setDlErr(""); saveFile(`/profiles/${pid}/exports/${k}?fmt=${f}`, `medplain_${k}.${f}`).catch((e: unknown) => setDlErr(e instanceof Error ? e.message : String(e))); }}>{f.toUpperCase()}</button>)}</span></div>))}
       <div className="card flex flex-col gap-2"><h2 className="font-semibold">Emergency card entries</h2>
         {em.data?.map((e) => <div key={e.id}>{e.kind}: {e.text}</div>)}
         <select className="field" value={kind} onChange={(e) => setKind(e.target.value)}><option value="allergy">Allergy</option><option value="contact">Emergency contact</option></select>

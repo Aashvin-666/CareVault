@@ -10,20 +10,25 @@ from app.auth.deps import current_user
 from app.core.audit import audit
 from app.database.session import get_db
 from app.models import DatasetImport, DatasetRegistry, MedicineCatalog, User
+from app.services.datasets.eligibility import approved_clause
 from app.services.datasets.governance import (
+    CATALOG_ELIGIBLE,
     LICENCE_STATES,
     ZONE_FOR_STATE,
     find_archive,
     quarantine_reason,
 )
-from app.services.datasets.importer import import_archive, search_medicines
+from app.services.datasets.importer import import_archive, purge_superseded, search_medicines
 
 router = APIRouter(prefix="/api/v1")
 
 @router.get("/datasets")
 def list_datasets(u: User = Depends(current_user), db: Session = Depends(get_db)):
     archive = find_archive()
-    regs = db.scalars(select(DatasetRegistry).order_by(DatasetRegistry.dataset_id)).all()
+    regs = db.scalars(select(DatasetRegistry).where(DatasetRegistry.zone != "superseded")
+                      .order_by(DatasetRegistry.dataset_id)).all()
+    row_counts = dict(db.execute(select(MedicineCatalog.source_dataset, func.count())
+                                 .group_by(MedicineCatalog.source_dataset)).all())
     latest_imports = {}
     for imported in db.scalars(select(DatasetImport).order_by(DatasetImport.created_at.desc())):
         latest_imports.setdefault(imported.dataset_id, imported)
@@ -46,12 +51,15 @@ def list_datasets(u: User = Depends(current_user), db: Session = Depends(get_db)
             "source": reg.source,
             "sha256": reg.sha256,
             "file": reg.file,
-            "source_rows": report.get("rows", 0),
+            "source_rows": report.get("rows"),
+            "catalogue_rows": row_counts.get(reg.dataset_id, 0),
             "imported_rows": latest.imported_count if latest else 0,
             "latest_import_status": latest.status if latest else "",
             "quarantine_reason": reason,
         })
-    return {"archive_found": bool(archive), "catalogue_rows": db.scalar(select(func.count(MedicineCatalog.id))),
+    total = db.scalar(select(func.count(MedicineCatalog.id))) or 0
+    live = db.scalar(select(func.count(MedicineCatalog.id)).where(approved_clause())) or 0
+    return {"archive_found": bool(archive), "catalogue_rows": live, "hidden_rows": total - live,
             "zone_counts": dict(zone_counts), "datasets": datasets}
 
 @router.post("/datasets/import")
@@ -62,6 +70,7 @@ def run_import(u: User = Depends(current_user), db: Session = Depends(get_db)):
 
 class LicenceIn(BaseModel):
     licence_state: str
+    confirm: bool = False
 
 @router.patch("/datasets/{reg_id:path}/licence")
 def set_licence(reg_id: str, body: LicenceIn, u: User = Depends(current_user), db: Session = Depends(get_db)):
@@ -72,11 +81,22 @@ def set_licence(reg_id: str, body: LicenceIn, u: User = Depends(current_user), d
         raise HTTPException(404, "Dataset not found")
     if body.licence_state in ("VERIFIED_APPROVED", "VERIFIED_RESTRICTED", "RESEARCH_ONLY"):
         raise HTTPException(409, "Licence promotions require a matching reviewed licence audit record and re-import")
+    rows = db.scalar(select(func.count(MedicineCatalog.id)).where(MedicineCatalog.source_dataset == reg_id)) or 0
+    was_live = r.licence_state in CATALOG_ELIGIBLE and r.zone == "approved"
+    if was_live and rows and not body.confirm:
+        raise HTTPException(409, f"This hides {rows} catalogue rows from search and medicine matching. Resend with confirm=true.")
     r.licence_state = body.licence_state
     r.zone = ZONE_FOR_STATE[body.licence_state]
     db.commit()
     audit(db, "dataset_licence_set", u.id, body.licence_state)
-    return {"dataset_id": r.dataset_id, "licence_state": r.licence_state, "zone": r.zone}
+    return {"dataset_id": r.dataset_id, "licence_state": r.licence_state, "zone": r.zone,
+            "catalogue_rows_hidden": rows if was_live else 0}
+
+@router.post("/datasets/purge-superseded")
+def purge(u: User = Depends(current_user), db: Session = Depends(get_db)):
+    out = purge_superseded(db)
+    audit(db, "dataset_purge_superseded", u.id, str(out["rows_deleted"]))
+    return out
 
 @router.get("/datasets/{reg_id:path}/imports")
 def imports(reg_id: str, u: User = Depends(current_user), db: Session = Depends(get_db)):

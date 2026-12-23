@@ -1,0 +1,28 @@
+"""Which columns are sealed per profile, and how to find the owning profile. Plain data, no SQLAlchemy import.
+Deliberately NOT sealed: documents.title/tags (searched with ILIKE), lab_observations.analyte/value/unit_* (filtered and numeric),
+schedules/dose logs (dates and numbers used in queries), catalogue tables (public data)."""
+SPECS = [
+    {"model": "ExtractedField", "table": "extracted_fields", "ids": "SELECT f.id FROM extracted_fields f JOIN documents d ON d.id = f.document_id WHERE d.profile_id = :p", "attrs": ("raw_text", "user_correction"), "fk": "document_id",
+     "by_fk": "SELECT profile_id FROM documents WHERE id = :i",
+     "by_id": "SELECT d.profile_id FROM extracted_fields f JOIN documents d ON d.id = f.document_id WHERE f.id = :i"},
+    {"model": "DocumentFile", "table": "document_files", "ids": "SELECT f.id FROM document_files f JOIN documents d ON d.id = f.document_id WHERE d.profile_id = :p", "attrs": ("original_name",), "fk": "document_id",
+     "by_fk": "SELECT profile_id FROM documents WHERE id = :i",
+     "by_id": "SELECT d.profile_id FROM document_files f JOIN documents d ON d.id = f.document_id WHERE f.id = :i"},
+    {"model": "LabObservation", "table": "lab_observations", "ids": "SELECT o.id FROM lab_observations o JOIN lab_reports r ON r.id = o.report_id WHERE r.profile_id = :p", "attrs": ("raw_name",), "fk": "report_id",
+     "by_fk": "SELECT profile_id FROM lab_reports WHERE id = :i",
+     "by_id": "SELECT r.profile_id FROM lab_observations o JOIN lab_reports r ON r.id = o.report_id WHERE o.id = :i"},
+    {"model": "PrescriptionItem", "table": "prescription_items", "ids": "SELECT i.id FROM prescription_items i JOIN prescriptions p ON p.id = i.prescription_id WHERE p.profile_id = :p", "attrs": ("raw_text", "name", "strength", "ingredients"), "fk": "prescription_id",
+     "by_fk": "SELECT profile_id FROM prescriptions WHERE id = :i",
+     "by_id": "SELECT p.profile_id FROM prescription_items i JOIN prescriptions p ON p.id = i.prescription_id WHERE i.id = :i"},
+    {"model": "BillItem", "table": "bill_items", "ids": "SELECT i.id FROM bill_items i JOIN pharmacy_bills b ON b.id = i.bill_id WHERE b.profile_id = :p", "attrs": ("raw_text", "name"), "fk": "bill_id",
+     "by_fk": "SELECT profile_id FROM pharmacy_bills WHERE id = :i",
+     "by_id": "SELECT b.profile_id FROM bill_items i JOIN pharmacy_bills b ON b.id = i.bill_id WHERE i.id = :i"},
+    {"model": "FollowUp", "table": "follow_up_reminders", "ids": "SELECT id FROM follow_up_reminders WHERE profile_id = :p", "attrs": ("title",), "fk": "profile_id", "by_fk": None,
+     "by_id": "SELECT profile_id FROM follow_up_reminders WHERE id = :i"},
+    {"model": "CabinetItem", "table": "cabinet_items", "ids": "SELECT id FROM cabinet_items WHERE profile_id = :p", "attrs": ("name",), "fk": "profile_id", "by_fk": None,
+     "by_id": "SELECT profile_id FROM cabinet_items WHERE id = :i"},
+    {"model": "EmergencyEntry", "table": "emergency_entries", "ids": "SELECT id FROM emergency_entries WHERE profile_id = :p", "attrs": ("text",), "fk": "profile_id", "by_fk": None,
+     "by_id": "SELECT profile_id FROM emergency_entries WHERE id = :i"},
+    {"model": "Profile", "table": "profiles", "ids": "SELECT id FROM profiles WHERE id = :p", "attrs": ("display_name",), "fk": "id", "by_fk": None,
+     "by_id": "SELECT id FROM profiles WHERE id = :i"},
+]

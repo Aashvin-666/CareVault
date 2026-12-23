@@ -35,4 +35,4 @@ def test_alembic_upgrade_from_empty_database(tmp_path):
         assert db.execute("PRAGMA quick_check").fetchone()[0] == "ok"
         assert db.execute(
             "SELECT version_num FROM alembic_version"
-        ).fetchone()[0] == "0001"
+        ).fetchone()[0] == "0002"

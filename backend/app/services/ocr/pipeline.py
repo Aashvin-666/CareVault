@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.models import Document, DocumentFile, DocumentPage, ExtractedField, ExtractionJob
 from app.services.documents.storage import read_plain
+from app.services.ocr import ocr_modes
 
 
 class OcrUnavailable(Exception):
@@ -111,15 +112,9 @@ def run_job(db: Session, job_id: str) -> None:
         db.execute(delete(ExtractedField).where(ExtractedField.document_id == doc.id))
         db.execute(delete(DocumentPage).where(DocumentPage.document_id == doc.id))
         engines = set(); n = 0
-        for page_no, img, native in load_page_images(data, f.mime):
-            _set(db, job, "preprocess", 20 + 10 * page_no)
-            db.add(DocumentPage(document_id=doc.id, page_no=page_no, width=img.width, height=img.height,
-                                source="native" if native else "ocr"))
-            if native:
-                lines, engine = native, "pymupdf-native"
-            else:
-                _set(db, job, "ocr", 50)
-                lines, engine = ocr_lines(preprocess(img)), "tesseract"
+        for page_no, width, height, lines, engine, is_native in ocr_modes.pages(data, f.mime, lambda s, p: _set(db, job, s, p)):
+            db.add(DocumentPage(document_id=doc.id, page_no=page_no, width=width, height=height,
+                                source="native" if is_native else "ocr"))
             engines.add(engine)
             for ln in lines:
                 db.add(ExtractedField(document_id=doc.id, page=page_no, raw_text=ln.text,

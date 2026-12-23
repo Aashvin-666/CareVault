@@ -57,6 +57,8 @@ def quarantine_reason(kind: str, state: str, audit_issue: str = "") -> str:
 
 def classify_kind(name: str) -> str:
     n = name.lower()
+    if ("licen" in n and any(k in n for k in ("audit", "registry", "manifest"))) or n.endswith(("licences.csv", "licenses.csv")):
+        return "licence_registry"
     if "nppa" in n:
         return "nppa"
     if "requisition" in n:

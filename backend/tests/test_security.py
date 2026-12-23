@@ -54,7 +54,9 @@ def test_06_malformed_pdf_rejected():
     with pytest.raises(UploadRejected): validate_bytes(b"%PDF-1.4\n1 0 obj <<garbage", "application/pdf", 10**7, 50)
 
 def test_07_no_route_bypasses_auth(client):
-    public = {"/api/v1/health", "/api/v1/capabilities", "/api/v1/auth/status", "/api/v1/auth/setup", "/api/v1/auth/login", "/api/v1/pairing/redeem"}
+    public = {"/api/v1/health", "/api/v1/capabilities", "/api/v1/auth/status", "/api/v1/auth/setup", "/api/v1/auth/login", "/api/v1/pairing/redeem",
+              "/api/v1/auth/passkeys/login/begin", "/api/v1/auth/passkeys/login/finish", "/api/v1/auth/recovery/login",
+              "/api/v1/security/step-up/status"}
     for r in app.routes:
         if isinstance(r, APIRoute) and r.path.startswith("/api/v1") and r.path not in public:
             path = r.path.replace("{", "").replace("}", "")
@@ -62,6 +64,15 @@ def test_07_no_route_bypasses_auth(client):
                 resp = client.request(m, path, json={} if m in ("POST", "PUT", "PATCH") else None)
                 assert resp.status_code in (401, 404, 405), (m, r.path, resp.status_code)
                 assert resp.status_code == 401 or resp.status_code in (404, 405)
+
+def test_passkey_and_recovery_login_routes_are_feature_gated(client, monkeypatch):
+    monkeypatch.setenv("MEDPLAIN_PASSKEYS", "0")
+    assert client.post("/api/v1/auth/passkeys/login/begin", json={"username": "owner"}).status_code == 404
+    assert client.post("/api/v1/auth/passkeys/login/finish", json={
+        "username": "owner", "credential_id": "id", "client_data_json": "e30", "authenticator_data": "AA",
+        "signature": "AA",
+    }).status_code == 404
+    assert client.post("/api/v1/auth/recovery/login", json={"username": "owner", "code": "invalid"}).status_code == 404
 
 def test_08_session_expiry(authed):
     from datetime import datetime, timedelta

@@ -14,6 +14,7 @@ from app.auth.deps import (
 )
 from app.core.audit import audit
 from app.core.config import DISCLAIMER, settings
+from app.core.profile_crypto import erase_if_present
 from app.core.security import hash_password, new_token, token_hash, verify_password
 from app.database.session import get_db, integrity_check
 from app.models import CATEGORIES, AuthSession, Document, Profile, User
@@ -29,8 +30,8 @@ def health():
 @router.get("/capabilities")
 def capabilities():
     return {"mode": "A_desktop_local", "bind": settings.host,
-            "mobile_pairing": "not_ready", "ocr": "not_implemented",
-            "encryption_at_rest": "not_implemented", "disclaimer": DISCLAIMER}
+            "mobile_pairing": "not_ready", "ocr": "tesseract_required_for_scans",
+            "encryption_at_rest": "partial", "disclaimer": DISCLAIMER}
 
 def _start_session(db, user, response) -> dict:
     tok, csrf = new_token(), new_token()
@@ -101,6 +102,7 @@ def delete_profile(pid: str, u: User = Depends(current_user), db: Session = Depe
     remove_files(db, list(db.scalars(select(Document.id).where(Document.profile_id == pid))))
     db.delete(row); db.commit()
     audit(db, "profile_deleted", u.id)
+    erase_if_present(pid)
 
 def _doc_out(d: Document) -> DocumentOut:
     return DocumentOut(id=d.id, profile_id=d.profile_id, title=d.title, category=d.category,
@@ -144,5 +146,5 @@ def delete_doc(pid: str, did: str, u: User = Depends(current_user), db: Session 
 def security_status(u: User = Depends(current_user)):
     return {"bind": settings.host, "local_only": not settings.lan_mode,
             "integrity_check": integrity_check(), "password_hashing": "argon2id",
-            "encryption_at_rest": "not_implemented_until_stage_5_7",
+            "encryption_at_rest": "partial: documents, OCR text and selected fields (see docs/phi-surface-audit.md)",
             "external_lookups": "disabled"}

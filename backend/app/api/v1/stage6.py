@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.v1.documents import owned_doc
+from app.api.v1.stepup import require_step_up
 from app.auth.deps import COOKIE, check_rate, current_user, owned_profile
 from app.core import network
 from app.core.audit import audit
@@ -260,7 +261,8 @@ def price_list(product: str = "", u: User = Depends(current_user), db: Session =
 
 # ---------- FHIR ----------
 @router.get("/profiles/{pid}/fhir-export")
-def fhir(pid: str, u: User = Depends(current_user), db: Session = Depends(get_db)):
+def fhir(pid: str, u: User = Depends(current_user), db: Session = Depends(get_db),
+         _su: None = Depends(require_step_up("export"))):
     owned_profile(db, u, pid)
     entries = []
     for s, i in db.execute(select(MedicationSchedule, PrescriptionItem).join(PrescriptionItem, PrescriptionItem.id == MedicationSchedule.item_id)

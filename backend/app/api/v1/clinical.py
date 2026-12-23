@@ -18,6 +18,7 @@ from app.models import (
     PrescriptionItem,
     User,
 )
+from app.services.datasets.eligibility import approved_clause
 from app.services.laboratory.glossary import entry
 from app.services.laboratory.parser import parse_lab_line
 from app.services.laboratory.trend import build_trend
@@ -184,7 +185,7 @@ def candidates(iid: str, u: User = Depends(current_user), db: Session = Depends(
     if not i.name:
         return {"candidates": []}
     first = i.name.split()[0]
-    rows = db.scalars(select(MedicineCatalog).where(MedicineCatalog.brand.ilike(f"{first}%")).limit(200)).all()
+    rows = db.scalars(select(MedicineCatalog).where(MedicineCatalog.brand.ilike(f"{first}%"), approved_clause()).limit(200)).all()
     cat = [{"id": r.id, "brand": r.brand, "strength": r.strength_raw, "ingredients": r.ingredients,
             "manufacturer": r.manufacturer, "source": r.source_dataset, "jurisdiction": r.jurisdiction} for r in rows]
     return {"candidates": match_candidates(i.name, i.strength, cat),
@@ -205,7 +206,7 @@ def review_item(iid: str, b: ItemReview, u: User = Depends(current_user), db: Se
     if b.action not in ACT:
         raise HTTPException(422, f"action must be one of {sorted(ACT)}")
     if b.catalog_id is not None:
-        c = db.get(MedicineCatalog, b.catalog_id)
+        c = db.scalar(select(MedicineCatalog).where(MedicineCatalog.id == b.catalog_id, approved_clause()))
         if not c:
             raise HTTPException(404, "Catalogue entry not found")
         i.catalog_id, i.ingredients = c.id, c.ingredients or None

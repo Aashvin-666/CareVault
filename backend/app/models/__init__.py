@@ -38,7 +38,7 @@ class Profile(Base):
     __tablename__ = "profiles"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
-    display_name: Mapped[str] = mapped_column(String(100))
+    display_name: Mapped[str] = mapped_column(EncryptedText)
     relationship_label: Mapped[str | None] = mapped_column(String(50), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
@@ -70,7 +70,7 @@ class DocumentFile(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
     document_id: Mapped[str] = mapped_column(ForeignKey("documents.id", ondelete="CASCADE"), unique=True)
     stored_name: Mapped[str] = mapped_column(String(80))
-    original_name: Mapped[str] = mapped_column(String(200))
+    original_name: Mapped[str] = mapped_column(EncryptedText)
     mime: Mapped[str] = mapped_column(String(40))
     sha256: Mapped[str] = mapped_column(String(64))
     size: Mapped[int] = mapped_column(Integer)
@@ -177,7 +177,7 @@ class LabObservation(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
     report_id: Mapped[str] = mapped_column(ForeignKey("lab_reports.id", ondelete="CASCADE"))
     source_field_id: Mapped[str | None] = mapped_column(ForeignKey("extracted_fields.id", ondelete="SET NULL"), nullable=True)
-    raw_name: Mapped[str] = mapped_column(String(120))
+    raw_name: Mapped[str] = mapped_column(EncryptedText)
     analyte: Mapped[str | None] = mapped_column(String(60), nullable=True)
     value: Mapped[float | None] = mapped_column(nullable=True)
     comparator: Mapped[str | None] = mapped_column(String(3), nullable=True)
@@ -203,17 +203,17 @@ class PrescriptionItem(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
     prescription_id: Mapped[str] = mapped_column(ForeignKey("prescriptions.id", ondelete="CASCADE"))
     source_field_id: Mapped[str | None] = mapped_column(ForeignKey("extracted_fields.id", ondelete="SET NULL"), nullable=True)
-    raw_text: Mapped[str] = mapped_column(Text)
-    name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    raw_text: Mapped[str] = mapped_column(EncryptedText)
+    name: Mapped[str | None] = mapped_column(EncryptedText, nullable=True)
     form: Mapped[str | None] = mapped_column(String(30), nullable=True)
-    strength: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    strength: Mapped[str | None] = mapped_column(EncryptedText, nullable=True)
     frequency_code: Mapped[str | None] = mapped_column(String(20), nullable=True)
     slots: Mapped[str] = mapped_column(String(60), default="")
     is_prn: Mapped[bool] = mapped_column(Boolean, default=False)
     duration_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
     food_cue: Mapped[str | None] = mapped_column(String(20), nullable=True)
     catalog_id: Mapped[int | None] = mapped_column(nullable=True)
-    ingredients: Mapped[str | None] = mapped_column(String(400), nullable=True)
+    ingredients: Mapped[str | None] = mapped_column(EncryptedText, nullable=True)
     ambiguities: Mapped[str] = mapped_column(String(200), default="")
     page: Mapped[int] = mapped_column(Integer, default=1)
     bbox: Mapped[str] = mapped_column(String(80), default="[]")
@@ -251,7 +251,7 @@ class FollowUp(Base):
     __tablename__ = "follow_up_reminders"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
     profile_id: Mapped[str] = mapped_column(ForeignKey("profiles.id", ondelete="CASCADE"))
-    title: Mapped[str] = mapped_column(String(160))
+    title: Mapped[str] = mapped_column(EncryptedText)
     due_date: Mapped[str] = mapped_column(String(10))
     done: Mapped[bool] = mapped_column(Boolean, default=False)
 
@@ -259,7 +259,7 @@ class CabinetItem(Base):
     __tablename__ = "cabinet_items"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
     profile_id: Mapped[str] = mapped_column(ForeignKey("profiles.id", ondelete="CASCADE"))
-    name: Mapped[str] = mapped_column(String(160))
+    name: Mapped[str] = mapped_column(EncryptedText)
     expiry_date: Mapped[str | None] = mapped_column(String(10), nullable=True)
     quantity: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
@@ -268,7 +268,7 @@ class EmergencyEntry(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
     profile_id: Mapped[str] = mapped_column(ForeignKey("profiles.id", ondelete="CASCADE"))
     kind: Mapped[str] = mapped_column(String(12))
-    text: Mapped[str] = mapped_column(String(200))
+    text: Mapped[str] = mapped_column(EncryptedText)
 
 class InteractionReview(Base):
     __tablename__ = "interaction_reviews"
@@ -313,8 +313,8 @@ class BillItem(Base):
     __tablename__ = "bill_items"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
     bill_id: Mapped[str] = mapped_column(ForeignKey("pharmacy_bills.id", ondelete="CASCADE"))
-    raw_text: Mapped[str] = mapped_column(Text)
-    name: Mapped[str] = mapped_column(String(160))
+    raw_text: Mapped[str] = mapped_column(EncryptedText)
+    name: Mapped[str] = mapped_column(EncryptedText)
     qty: Mapped[int] = mapped_column(Integer)
     unit_price: Mapped[str | None] = mapped_column(String(20), nullable=True)
     amount: Mapped[str | None] = mapped_column(String(20), nullable=True)
@@ -354,3 +354,6 @@ class PairingCode(Base):
     code_hash: Mapped[str] = mapped_column(String(64))
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     used: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+import app.core.profile_events  # noqa: F401  (registers per-profile sealing events)

@@ -2,15 +2,17 @@ import csv
 import hashlib
 import io
 import json
+import re
 import zipfile
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 
-from sqlalchemy import insert, select, text
+from sqlalchemy import delete, insert, select, text
 from sqlalchemy.orm import Session
 
 from app.models import DatasetImport, DatasetRegistry, MedicineCatalog
 from app.services.datasets import audit as A
+from app.services.datasets.eligibility import APPROVED_IDS_SQL
 from app.services.datasets.governance import (
     CATALOG_ELIGIBLE,
     DATA,
@@ -177,7 +179,7 @@ def import_archive(db: Session, zip_path: Path | None = None, base: Path = DATA)
             kind = classify_kind(info.filename)
             if kind == "licence_registry":
                 continue
-            ds_id = f"{archive_sha[:8]}:{info.filename}"
+            ds_id = info.filename  # stable across archive versions; content changes are tracked by sha256
             lrow = lic.get(info.filename.lower()) or lic.get(name.lower()) or {}
             state, audit_issue = _licence_state(lrow, kind)
             reg = db.scalar(select(DatasetRegistry).where(DatasetRegistry.dataset_id == ds_id))
@@ -186,12 +188,16 @@ def import_archive(db: Session, zip_path: Path | None = None, base: Path = DATA)
                                       retrieval_date=lrow.get("retrieval_date", ""), version=lrow.get("version", ""),
                                       file=info.filename, sha256=sha, licence_state=state)
                 db.add(reg)
+            elif reg.licence_state == "PROHIBITED":
+                audit_issue = "A reviewer prohibited this file. Set it to PENDING_REVIEW before re-importing."
             elif state in CATALOG_ELIGIBLE or state == "RESEARCH_ONLY":
                 reg.licence_state = state
             elif reg.licence_state in CATALOG_ELIGIBLE or reg.licence_state == "RESEARCH_ONLY":
                 reg.licence_state = "LICENSE_UNVERIFIED"
             elif state in ("PENDING_REVIEW", "PROHIBITED"):
                 reg.licence_state = state
+            reg.sha256 = sha
+            _supersede_legacy(db, ds_id, info.filename)
             reg.zone = (
                 "quarantined"
                 if kind == "nppa"
@@ -284,11 +290,15 @@ def search_medicines(db: Session, q: str, limit: int = 20, offset: int = 0) -> d
         "SELECT medicine_catalog_fts.rowid FROM medicine_catalog_fts "
         "JOIN medicine_catalog c ON c.id = medicine_catalog_fts.rowid "
         "WHERE medicine_catalog_fts MATCH :m "
+        f"AND c.source_dataset IN ({APPROVED_IDS_SQL}) "
         "ORDER BY (lower(c.brand) = :exact) DESC, bm25(medicine_catalog_fts), medicine_catalog_fts.rowid "
         "LIMIT :l OFFSET :o"),
         {"m": match, "exact": q.strip().lower(), "l": limit, "o": offset})]
     total = db.execute(text(
-        "SELECT count(*) FROM medicine_catalog_fts WHERE medicine_catalog_fts MATCH :m"
+        "SELECT count(*) FROM medicine_catalog_fts "
+        "JOIN medicine_catalog c ON c.id = medicine_catalog_fts.rowid "
+        "WHERE medicine_catalog_fts MATCH :m "
+        f"AND c.source_dataset IN ({APPROVED_IDS_SQL})"
     ), {"m": match}).scalar()
     rows = {r.id: r for r in db.scalars(select(MedicineCatalog).where(MedicineCatalog.id.in_(ids)))} if ids else {}
     items = []
@@ -300,3 +310,21 @@ def search_medicines(db: Session, q: str, limit: int = 20, offset: int = 0) -> d
                       "verification_date": r.verification_date or "unavailable",
                       "match_type": "exact" if r.brand.lower() == q.strip().lower() else "candidate"})
     return {"items": items, "total": total, "limit": limit, "offset": offset}
+
+
+def _supersede_legacy(db: Session, ds_id: str, filename: str) -> None:
+    """Old '<8hex>:<file>' registry entries are hidden (zone 'superseded'), never deleted."""
+    pattern = re.compile(r"[0-9a-f]{8}:" + re.escape(filename))
+    for r in db.scalars(select(DatasetRegistry).where(DatasetRegistry.dataset_id != ds_id)):
+        if pattern.fullmatch(r.dataset_id):
+            r.zone = "superseded"
+
+
+def purge_superseded(db: Session) -> dict:
+    ids = list(db.scalars(select(DatasetRegistry.dataset_id).where(DatasetRegistry.zone == "superseded")))
+    deleted = 0
+    for i in ids:
+        deleted += db.execute(delete(MedicineCatalog).where(MedicineCatalog.source_dataset == i)).rowcount
+    db.commit()
+    rebuild_fts(db)
+    return {"datasets": len(ids), "rows_deleted": deleted}

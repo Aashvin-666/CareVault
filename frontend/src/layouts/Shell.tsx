@@ -3,6 +3,8 @@ import { Home, FileText, Upload, Shield, Settings, Lock, WifiOff } from "lucide-
 import { useRegisterSW } from "virtual:pwa-register/react";
 import { useApp } from "../app/AppContext";
 import { t, type Key } from "../i18n";
+import AutoLock from "../components/AutoLock";
+import StepUpDialog from "../components/StepUpDialog";
 
 const items: { to: string; icon: typeof Home; key: Key }[] = [
   { to: "/", icon: Home, key: "dashboard" },
@@ -39,6 +41,8 @@ export default function Shell() {
           </div>
         )}
         <main className="p-4 max-w-5xl mx-auto"><Outlet /></main>
+        <StepUpDialog />
+        <AutoLock />
       </div>
       <nav className="md:hidden fixed bottom-0 inset-x-0 grid grid-cols-5 bg-[var(--card)] border-t border-[var(--line)] safe-bottom">
         {items.map(({ to, icon: I, key }) => (

@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.v1.documents import owned_doc  # noqa: F401
+from app.api.v1.stepup import require_step_up
 from app.auth.deps import current_user, owned_profile
 from app.core.audit import audit
 from app.database.session import get_db
@@ -148,7 +149,8 @@ def log_dose(sid: str, b: LogIn, u: User = Depends(current_user), db: Session = 
         raise HTTPException(404, "Schedule not found")
     owned_profile(db, u, s.profile_id)
     _iso(b.day, "day")
-    if b.status not in ("taken", "skipped", "pending") or b.slot not in E.parse_slot_doses(s.slot_doses):
+    if b.status not in ("taken", "skipped", "snoozed", "pending") or (s.is_prn and b.status == "snoozed") \
+            or b.slot not in E.parse_slot_doses(s.slot_doses):
         raise HTTPException(422, "Invalid slot or status for this schedule")
     row = db.scalar(select(DoseLog).where(DoseLog.schedule_id == sid, DoseLog.day == b.day, DoseLog.slot == b.slot))
     if b.status == "pending":
@@ -292,7 +294,8 @@ def _questions(db, pid):
     return q
 
 @router.get("/profiles/{pid}/exports/{kind}")
-def export(pid: str, kind: str, fmt: str = "pdf", u: User = Depends(current_user), db: Session = Depends(get_db)):
+def export(pid: str, kind: str, fmt: str = "pdf", u: User = Depends(current_user), db: Session = Depends(get_db),
+           _su: None = Depends(require_step_up("export"))):
     owned_profile(db, u, pid)
     if fmt not in ("pdf", "csv", "json"):
         raise HTTPException(422, "fmt must be pdf, csv or json")

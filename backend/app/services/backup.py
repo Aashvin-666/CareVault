@@ -16,6 +16,7 @@ from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 from app.core.crypto import get_master_key, install_master_key
+from app.core.crypto import key_dir as _key_dir
 
 MAGIC = b"MPBK1"
 
@@ -36,6 +37,9 @@ def create_backup(db_path: Path, docs_dir: Path, passphrase: str, master_key: by
         src.backup(dst); dst.close(); src.close()
         files["medplain.db"] = snap.read_bytes()
     files["key.bin"] = key
+    _pk = _key_dir() / "profile_keys.json"
+    if _pk.exists():
+        files["profile_keys.json"] = _pk.read_bytes()
     if docs_dir.exists():
         for p in sorted(docs_dir.iterdir()):
             if p.is_file():
@@ -105,4 +109,8 @@ def restore_backup(blob: bytes, passphrase: str, db_path: Path, docs_dir: Path, 
         if name.startswith("docs/"):
             (docs_dir / Path(name).name).write_bytes(data); n += 1
     protection = install_master_key(files["key.bin"], key_dir)
+    if "profile_keys.json" in files:
+        _target = (key_dir or _key_dir()) / "profile_keys.json"
+        _target.parent.mkdir(parents=True, exist_ok=True)
+        _target.write_bytes(files["profile_keys.json"])
     return {"restored_documents": n, "previous_data_moved_to": str(aside), "key_protection": protection}
