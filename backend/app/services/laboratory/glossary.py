@@ -1,6 +1,6 @@
 # DRAFT plain-language glossary. Not diagnostic. Malayalam terms and all text are unreviewed drafts:
 # a clinician / native-speaker review and a citable source must be added before release.
-SOURCE = "MedPlain draft glossary (unreviewed; add citable source before release)"
+SOURCE = "CareVault draft glossary (unreviewed; add citable source before release)"
 G = {
     "Hemoglobin": ("A protein in red blood cells that carries oxygen.", "ഹീമോഗ്ലോബിൻ"),
     "WBC count": ("The number of white blood cells, which are part of the body's defence system.", "വെളുത്ത രക്താണുക്കളുടെ എണ്ണം"),

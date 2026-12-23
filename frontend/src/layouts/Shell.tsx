@@ -22,7 +22,7 @@ export default function Shell() {
   return (
     <div className="min-h-screen md:flex">
       <aside className="hidden md:flex md:w-60 flex-col gap-1 p-4 border-r border-[var(--line)]">
-        <h1 className="text-xl font-bold mb-4 text-[var(--teal)]">MedPlain</h1>
+        <h1 className="text-xl font-bold mb-4 text-[var(--teal)]">CareVault</h1>
         {items.map(({ to, icon: I, key }) => (
           <NavLink key={to} to={to} end={to === "/"} className={link}><I size={20} />{t(lang, key)}</NavLink>
         ))}
@@ -30,7 +30,7 @@ export default function Shell() {
       </aside>
       <div className="flex-1 min-w-0 pb-20 md:pb-0">
         <header className="flex items-center justify-between gap-2 p-3 md:hidden border-b border-[var(--line)]">
-          <strong className="text-[var(--teal)]">MedPlain</strong>
+          <strong className="text-[var(--teal)]">CareVault</strong>
           <button className="btn btn-ghost" aria-label={t(lang, "logout")} onClick={lock}><Lock size={18} /></button>
         </header>
         {!online && <div role="status" className="m-3 p-2 rounded-lg bg-amber-100 text-amber-900 flex gap-2 items-center"><WifiOff size={16} />Offline</div>}

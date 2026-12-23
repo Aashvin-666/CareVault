@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 from app.services.interop.fhir import build_bundle, validate_bundle
 
 NOW = datetime(2026, 12, 23, 12, 0, tzinfo=UTC)
-DISC = "MedPlain does not diagnose or treat. Always check with your clinician."
+DISC = "CareVault does not diagnose or treat. Always check with your clinician."
 MEDS = [{"id": "m1", "name": "Metformin", "strength": "500mg", "frequency_code": "1-0-1", "is_prn": False, "start_date": "2026-12-01", "end_date": None},
         {"id": "m2", "name": "Paracetamol", "strength": "650mg", "frequency_code": "SOS", "is_prn": True, "start_date": "2026-12-01", "end_date": "2026-12-10"}]
 LABS = [{"id": "o1", "test": "hemoglobin", "value": 10.2, "comparator": None, "unit": "g/dL", "ref_low": 12.0, "ref_high": 16.0, "ref_text": "12-16", "report_date": "2026-12-01"},

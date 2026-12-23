@@ -1,4 +1,4 @@
-# MedPlain Threat Model (STRIDE + PHI data flow)
+# CareVault Threat Model (STRIDE + PHI data flow)
 
 Status: design review of the code as written. Nothing here was validated by a penetration test.
 "PHI" below means any personal health information: documents, OCR text, lab values, medicines, schedules, profile names, file names.
@@ -21,14 +21,14 @@ Outbound network: only ingredient names to US public APIs, only after explicit c
 | Stolen or lost laptop | Offline disk access | Plaintext SQLite (labs, medicines, names, titles); document images and OCR text are encrypted but the key is on the same disk, protected only by DPAPI (user login) | DPAPI wrapping, BitLocker advice | HIGH if disk is not BitLocker-encrypted and the Windows account is weak. Planned: per-profile DEKs, SQLCipher evaluation |
 | Hostile LAN device | Same Wi-Fi, port scans, replay | Nothing while LAN mode is off. With it on: pairing endpoint, rate limited | Loopback default, private-subnet gate, HTTPS-only, one-time 8-digit codes, 5 tries / 5 min, per-device revoke, kill switch | Weak Wi-Fi + shoulder-surfed code within 2 minutes |
 | Malicious upload | Crafted PDF/image | Memory or CPU exhaustion, parser exploits | Magic-byte/MIME check, size, pixel, page limits, UUID names. Parsing still runs INSIDE the API process | MEDIUM. Planned: isolated worker process with CPU, RAM and time caps |
-| Malicious web page | Visits attacker site while MedPlain runs | Could try CSRF or DNS rebinding against 127.0.0.1 | SameSite=Strict cookie, CSRF header, Host and Origin validation (this patch), CSP | Browser bugs |
+| Malicious web page | Visits attacker site while CareVault runs | Could try CSRF or DNS rebinding against 127.0.0.1 | SameSite=Strict cookie, CSRF header, Host and Origin validation (this patch), CSP | Browser bugs |
 | Compromised dependency | Malicious package update | Full process access | Version pinning, dependency audit, SBOM (planned in this checkpoint) | Zero-day or typosquat before detection |
 | Local malware or another Windows user | Reads process memory or files as the same user | Everything the user can read | Out of scope: a compromised host defeats local-first software | Accepted and documented |
 
 ## 3. STRIDE
 | | Threat | Mitigation in place | Gap / next step |
 |---|---|---|---|
-| Spoofing | Password guessing, stolen session cookie, rogue LAN device | Argon2id, lockout, HttpOnly + SameSite=Strict cookies, expiring revocable sessions, paired-device sessions | Passkeys and recovery codes, step-up auth (needs dependency approval) |
+| Spoofing | Password guessing, stolen session cookie, rogue LAN device | Argon2id, lockout, HttpOnly + SameSite=Strict cookies, expiring revocable sessions, paired-device sessions | ES256 passkeys and recovery codes; step-up auth for sensitive actions |
 | Tampering | Edit DB rows, audit log, backups | Hash-chained audit log, backup AES-GCM + hash manifest | Audit chain cannot detect a full rewrite or tail truncation without an external anchor (use `audit_cli anchor`) |
 | Repudiation | "I never confirmed that" | Audit entries for confirm, export, login, pairing (no PHI in entries) | Per-field correction history UI |
 | Information disclosure | Plaintext DB, temp files, exports, logs | Field and file encryption, no-store, no PHI in logs | Findings F1 to F8 in phi-surface-audit.md |
@@ -45,4 +45,4 @@ Outbound network: only ingredient names to US public APIs, only after explicit c
 7. Someone edits an old audit row: `python -m app.audit_cli verify` reports the first bad entry.
 
 ## 5. Residual risks that remain after this checkpoint
-Plaintext database columns; Tesseract temp files; same-process parsing; no passkeys yet; a compromised Windows account defeats everything. These are stated plainly in the app's Privacy page and README.
+Plaintext database columns; Tesseract temp files; same-process parsing; passkey interoperability is tested against a software authenticator only; a compromised Windows account defeats everything. These are stated plainly in the app's Privacy page and README.

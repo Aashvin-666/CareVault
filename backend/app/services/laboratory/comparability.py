@@ -38,7 +38,7 @@ def check_series(points: list[dict], user_attested_same_method: bool = False) ->
     factors = [conversion_factor(p.get("unit_norm"), unit0) if unit0 and p.get("unit_norm") else None for p in usable]
     unit_ok = all(f is not None for f in factors)
     if not unit_ok:
-        reasons.append("The units differ and MedPlain has no verified conversion between them: " + ", ".join(sorted(str(u) for u in units)) + ".")
+        reasons.append("The units differ and CareVault has no verified conversion between them: " + ", ".join(sorted(str(u) for u in units)) + ".")
     known = methods - {NOT_STATED}
     method_ok = True
     if len(known) > 1:

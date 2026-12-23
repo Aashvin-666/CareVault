@@ -25,7 +25,7 @@ test.describe("layout and navigation", () => {
       await page.evaluate((t) => { localStorage.setItem("mp_theme", t); document.documentElement.classList.toggle("dark", t === "dark"); }, theme);
       for (const r of routes) {
         await page.goto(r).catch(() => {});
-        if (!(await page.getByText(/MedPlain/).first().isVisible().catch(() => false))) await signIn(page);
+        if (!(await page.getByText(/CareVault/).first().isVisible().catch(() => false))) await signIn(page);
         await noOverflow(page);
       }
     }

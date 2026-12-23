@@ -7,7 +7,7 @@ import { useJobStream } from "../hooks/useJobStream";
 import { api, uploadFile, type Doc, type Profile } from "../services/api";
 import { t } from "../i18n";
 
-export const DISCLAIMER = "MedPlain is an informational document-understanding and organization tool. It does not diagnose diseases, prescribe treatment, modify medication instructions or replace a qualified doctor, pharmacist or healthcare professional. All extracted medical information must be checked against the original document.";
+export const DISCLAIMER = "CareVault is an informational document-understanding and organization tool. It does not diagnose diseases, prescribe treatment, modify medication instructions or replace a qualified doctor, pharmacist or healthcare professional. All extracted medical information must be checked against the original document.";
 const CATS = ["Lab Report", "Prescription", "Medication List", "Discharge Summary", "Follow-up Note", "Pharmacy Bill", "Hospital Receipt", "Medicine Packaging", "Unknown"];
 
 function useProfiles() {

@@ -22,7 +22,7 @@ export default function Auth() {
   }
   return (
     <form onSubmit={submit} className="card max-w-md mx-auto mt-16 flex flex-col gap-3">
-      <h1 className="text-2xl font-bold">{first ? "Welcome to MedPlain" : t(lang, "signIn")}</h1>
+      <h1 className="text-2xl font-bold">{first ? "Welcome to CareVault" : t(lang, "signIn")}</h1>
       {first && <p>Everything stays on this computer. Create a local account (password at least 10 characters). There is no password recovery.</p>}
       <label>Username<input className="field" value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" required /></label>
       <label>Password<input className="field" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={first ? "new-password" : "current-password"} minLength={10} required /></label>

@@ -1,5 +1,5 @@
 """Checkpoint 2: reminder PLAN and snooze rules. Pure logic.
-PRN / SOS medicines NEVER get a recurring reminder. Clock times are chosen by the user on their device; MedPlain does not guess them."""
+PRN / SOS medicines NEVER get a recurring reminder. Clock times are chosen by the user on their device; CareVault does not guess them."""
 from datetime import date, timedelta
 
 SNOOZE_MINUTES = (5, 10, 15, 30)

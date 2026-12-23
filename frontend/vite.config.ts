@@ -11,8 +11,8 @@ export default defineConfig({
       registerType: "prompt",
       includeAssets: ["icon.svg"],
       manifest: {
-        name: "MedPlain",
-        short_name: "MedPlain",
+        name: "CareVault",
+        short_name: "CareVault",
         description: "Privacy-first medical document understanding",
         display: "standalone",
         start_url: "/",

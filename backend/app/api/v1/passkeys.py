@@ -59,7 +59,7 @@ def reg_begin(request: Request, u: User = Depends(current_user), _s: None = Depe
     rp_id, _ = _rp(request)
     ch = _challenges.issue(u.id, "register")
     have = db.scalars(select(PasskeyCredential.credential_id).where(PasskeyCredential.user_id == u.id)).all()
-    return {"challenge": b64u(ch), "rp": {"id": rp_id, "name": "MedPlain"},
+    return {"challenge": b64u(ch), "rp": {"id": rp_id, "name": "CareVault"},
             "user": {"id": b64u(u.id.encode()), "name": u.username, "displayName": u.username},
             "pubKeyCredParams": [{"type": "public-key", "alg": -7}], "timeout": 120000, "attestation": "none",
             "authenticatorSelection": {"userVerification": "required", "residentKey": "preferred"},

@@ -64,7 +64,7 @@ def set_consent(b: Toggle, u: User = Depends(current_user), db: Session = Depend
     return get_consent(u, db)
 
 def http_client():
-    client = httpx.Client(headers={"User-Agent": "MedPlain-local/0.5"})
+    client = httpx.Client(headers={"User-Agent": "CareVault-local/0.5"})
     try:
         yield client
     finally:
@@ -104,7 +104,7 @@ def create_schedule(iid: str, b: ScheduleIn, u: User = Depends(current_user), db
     slot_doses, source = {}, "prescription"
     if not it.is_prn:
         if not it.frequency_code:
-            raise HTTPException(409, "No frequency on record; MedPlain will not guess")
+            raise HTTPException(409, "No frequency on record; CareVault will not guess")
         parts = it.frequency_code.split("-")
         if len(parts) == 3 and all(p in "012" and len(p) == 1 for p in parts):
             slot_doses = {s: int(p) for s, p in zip(SLOTS, parts) if p != "0"}
@@ -299,7 +299,7 @@ def export(pid: str, kind: str, fmt: str = "pdf", u: User = Depends(current_user
     owned_profile(db, u, pid)
     if fmt not in ("pdf", "csv", "json"):
         raise HTTPException(422, "fmt must be pdf, csv or json")
-    prov = "Source: your confirmed entries in MedPlain. Check against the original documents."
+    prov = "Source: your confirmed entries in CareVault. Check against the original documents."
     if kind == "lab":
         cols = ["test", "result", "unit", "report_range", "original_flag", "meaning", "document", "page", "status", "report_date"]
         rows = _lab_rows(db, pid); title = "Simplified Lab Report (confirmed values only)"

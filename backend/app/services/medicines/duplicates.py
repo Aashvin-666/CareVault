@@ -31,5 +31,5 @@ def review(items: list[dict]) -> dict:
                 for ing, its in sorted(by.items()) if len({i["item_id"] for i in its}) > 1]
     return {"overlaps": overlaps, "ingredient_data_unavailable": unknown,
             "message": ("Medicines listed here share an active ingredient. Please ask your doctor or pharmacist to review them together. "
-                        "MedPlain does not advise stopping, changing or substituting any medicine. "
+                        "CareVault does not advise stopping, changing or substituting any medicine. "
                         "Absence of an overlap does not mean there is no interaction or duplication.")}

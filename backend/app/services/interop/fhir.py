@@ -1,6 +1,6 @@
-"""FHIR R4 bundle builder and a STRUCTURAL validator for the subset MedPlain emits (Bundle, Patient, MedicationStatement, Observation).
+"""FHIR R4 bundle builder and a STRUCTURAL validator for the subset CareVault emits (Bundle, Patient, MedicationStatement, Observation).
 The validator is written from my knowledge of the R4 specification; no official schema or validator is available offline, so treat it as a
-guard against obvious invalidity, not as certification. MedPlain makes NO claim of ABDM, NHCX or any national-profile compliance.
+guard against obvious invalidity, not as certification. CareVault makes NO claim of ABDM, NHCX or any national-profile compliance.
 Confirmed data only; nothing is invented (no codes, no ranges, no patient name)."""
 import uuid
 from datetime import UTC, datetime
@@ -58,7 +58,7 @@ def build_bundle(profile_id: str, meds: list[dict], labs: list[dict], disclaimer
     return {"resourceType": "Bundle", "id": str(uuid.uuid4()), "type": "collection", "timestamp": now.isoformat(timespec="seconds"),
             "meta": {"tag": [{"system": DISCLAIMER_SYSTEM, "code": "not-medical-advice", "display": disclaimer},
                              {"system": DISCLAIMER_SYSTEM, "code": "not-abdm-certified",
-                              "display": "Exported by MedPlain. Not validated against national profiles. No ABDM compliance is claimed."}]},
+                              "display": "Exported by CareVault. Not validated against national profiles. No ABDM compliance is claimed."}]},
             "total": len(entries), "entry": entries}
 
 

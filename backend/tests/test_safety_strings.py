@@ -50,6 +50,6 @@ def test_no_user_facing_string_gives_medical_advice_or_declares_safety():
 def test_scanner_actually_detects_bad_phrases():
     assert any(b.search("It is safe to take with other medicines") for b in BAD)
     assert any(b.search("You should stop taking this") for b in BAD)
-    assert DENIAL.search("MedPlain does not diagnose") and not DENIAL.search("You should stop taking this")
+    assert DENIAL.search("CareVault does not diagnose") and not DENIAL.search("You should stop taking this")
     assert DENIAL.search("This does not mean the combination is safe") and not any(b.search("Your original file is safe") for b in BAD)
     assert DENIAL.search("This does not mean the combination is safe") and not any(b.search("Your original file is safe") for b in BAD)

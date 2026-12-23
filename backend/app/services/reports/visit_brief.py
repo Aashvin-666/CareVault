@@ -54,7 +54,7 @@ def build_brief(meds: list[dict], labs: list[dict], questions: list[str], today:
         {"heading": f"Started in the last {days} days", "table": {"columns": ["medicine", "change", "date"], "rows": changes}},
         {"heading": "Lab results outside the range printed on the report", "table": {"columns": ["test", "result", "printed_range", "position", "printed_flag", "report_date"], "rows": out_rows}},
         {"heading": "Your questions", "paragraphs": qs or ["No questions saved."]},
-        {"heading": "Provenance", "paragraphs": ["Built only from entries you confirmed in MedPlain. Ranges are those printed on your own reports. This brief does not interpret results or suggest changes."]},
+        {"heading": "Provenance", "paragraphs": ["Built only from entries you confirmed in CareVault. Ranges are those printed on your own reports. This brief does not interpret results or suggest changes."]},
     ]
     return {"title": "Doctor / Pharmacist Visit Brief", "sections": sections,
             "payload": {"medicines": active, "only_if_needed": prn, "started_recently": changes, "outside_printed_range": out_rows, "questions": qs}}

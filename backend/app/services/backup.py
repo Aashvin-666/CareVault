@@ -56,7 +56,7 @@ def create_backup(db_path: Path, docs_dir: Path, passphrase: str, master_key: by
 
 def open_backup(blob: bytes, passphrase: str) -> dict[str, bytes]:
     if blob[:5] != MAGIC or len(blob) < 40:
-        raise BackupError("Not a MedPlain backup")
+        raise BackupError("Not a CareVault backup")
     salt, nonce, ct = blob[5:21], blob[21:33], blob[33:]
     try:
         raw = AESGCM(_derive(passphrase, salt)).decrypt(nonce, ct, MAGIC)

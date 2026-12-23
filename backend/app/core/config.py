@@ -29,7 +29,7 @@ class Settings:
 
 settings = Settings()
 DISCLAIMER = (
-    "MedPlain is an informational document-understanding and organization tool. It does not "
+    "CareVault is an informational document-understanding and organization tool. It does not "
     "diagnose diseases, prescribe treatment, modify medication instructions or replace a "
     "qualified doctor, pharmacist or healthcare professional. All extracted medical "
     "information must be checked against the original document."

@@ -1,4 +1,4 @@
-# Creates a locally trusted certificate for MedPlain (Mode B). Never touches your router or the internet.
+# Creates a locally trusted certificate for CareVault (Mode B). Never touches your router or the internet.
 $ErrorActionPreference = "Stop"
 Set-Location (Split-Path $PSScriptRoot -Parent)
 $mk = Get-Command mkcert -ErrorAction SilentlyContinue
@@ -13,5 +13,5 @@ $root = (& mkcert -CAROOT)
 Write-Host "Certificate created for: $($names -join ', ')"
 Write-Host "Root CA to install on phones (public file, NOT the key): $root\rootCA.pem"
 Write-Host "Windows Firewall (optional, private networks only):"
-Write-Host '  New-NetFirewallRule -DisplayName "MedPlain LAN" -Direction Inbound -LocalPort 8443 -Protocol TCP -Action Allow -Profile Private'
+Write-Host '  New-NetFirewallRule -DisplayName "CareVault LAN" -Direction Inbound -LocalPort 8443 -Protocol TCP -Action Allow -Profile Private'
 Write-Host "Next: cd frontend; npm run build; cd ..; .\run.ps1 -Lan   (then enable pairing in Privacy & Security)"

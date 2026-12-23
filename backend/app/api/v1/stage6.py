@@ -256,7 +256,7 @@ def price_list(product: str = "", u: User = Depends(current_user), db: Session =
         q = q.where(PriceSnapshot.product.ilike(f"%{product.strip()}%"))
     rows = [_snap(s) for s in db.scalars(q.limit(200))]
     if not rows:
-        return {"status": "unavailable", "prices": [], "message": "No price on record. MedPlain does not estimate prices. Add one manually from a source document."}
+        return {"status": "unavailable", "prices": [], "message": "No price on record. CareVault does not estimate prices. Add one manually from a source document."}
     return {"status": "ok", "prices": rows, "message": "Price types are kept separate. Do not compare across types or pack sizes."}
 
 # ---------- FHIR ----------

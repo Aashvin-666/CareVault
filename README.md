@@ -1,4 +1,4 @@
-# MedPlain
+# CareVault
 
 Privacy-first, local-first medical document understanding (KTU mini project). This is not a diagnostic or prescribing tool.
 
@@ -58,20 +58,20 @@ On the PC, open `https://127.0.0.1:8443`. On the phone, install only the public 
 If a private-network firewall rule is needed, run this optional command in an elevated PowerShell window on a trusted private network only:
 
 ```powershell
-New-NetFirewallRule -DisplayName "MedPlain LAN" -Direction Inbound -LocalPort 8443 -Protocol TCP -Action Allow -Profile Private
+New-NetFirewallRule -DisplayName "CareVault LAN" -Direction Inbound -LocalPort 8443 -Protocol TCP -Action Allow -Profile Private
 ```
 
 Remove that optional rule when it is no longer needed:
 
 ```powershell
-Remove-NetFirewallRule -DisplayName "MedPlain LAN"
+Remove-NetFirewallRule -DisplayName "CareVault LAN"
 ```
 
 **Current local readiness check (2026-12-23):** `mkcert` and Tesseract were not found, and `storage\certs` is absent. Trusted HTTPS pairing is therefore **not verified or ready on this checkout**. `.\run.ps1 -Lan` warns and falls back to loopback-only mode if certificate files or the frontend build are missing; the pairing API also refuses to enable without trusted local HTTPS.
 
 ## Honest unavailable features
 
-- Market price-feed adapters are unavailable; MedPlain does not estimate prices. Manually entered prices remain unverified and require a source reference.
+- Market price-feed adapters are unavailable; CareVault does not estimate prices. Manually entered prices remain unverified and require a source reference.
 - QR/barcode decoding is optional and may report unavailable when neither supported decoder is installed. No decoder availability is claimed by this checkout.
 
 ## Verification commands

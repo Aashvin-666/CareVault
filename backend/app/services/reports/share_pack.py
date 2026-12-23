@@ -48,7 +48,7 @@ def seal(records: dict, passphrase: str, acknowledged: bool) -> bytes:
 
 def unseal(blob: bytes, passphrase: str) -> dict:
     if blob[:5] != MAGIC or len(blob) < 5 + 16 + 12 + 16:
-        raise ShareError("This is not a MedPlain share file.")
+        raise ShareError("This is not a CareVault share file.")
     salt, nonce, ct = blob[5:21], blob[21:33], blob[33:]
     try:
         return json.loads(AESGCM(_key(passphrase, salt)).decrypt(nonce, ct, MAGIC))

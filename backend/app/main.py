@@ -39,7 +39,7 @@ async def lifespan(_: FastAPI):
         queue.stop()
 
 def create_app() -> FastAPI:
-    a = FastAPI(title="MedPlain", version="1.0.0", docs_url="/api/docs", lifespan=lifespan)
+    a = FastAPI(title="CareVault", version="1.0.0", docs_url="/api/docs", lifespan=lifespan)
     a.include_router(router)
     a.include_router(docs_router)
     a.include_router(ds_router)
